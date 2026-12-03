@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: GymCoachIA
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Rep counter and angle math (C++)
+        run: g++ -std=c++17 tests/test_core.cpp -o test_core && ./test_core
+      - name: Dataset tools (Python)
+        working-directory: GymCoachIA/tests
+        run: python -m unittest test_dataset
