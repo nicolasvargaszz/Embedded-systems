@@ -29,10 +29,12 @@ class DatasetTests(unittest.TestCase):
         self.assertEqual(len(parts),1)
         self.assertEqual(parts[0],[(0,0,90,160,10),(100,100,90,160,10)])
 
-    def test_never_bridge_missing_data_or_changed_side(self):
+    def test_skip_missing_frame_but_never_bridge_side_or_long_gap(self):
+        # like the Wio: a frame with a missing joint is skipped, a side change or a gap splits
         f=[Frame(t,side,(a,90,160,10)) for t,side,a in [(0,0,20),(100,0,30),(200,0,float('nan')),(300,0,40),(400,1,50),(1500,1,60)]]
         parts=list(resample_segments(f))
-        self.assertEqual([len(p) for p in parts],[2,1,1,1])
+        self.assertEqual([len(p) for p in parts],[4,1,1])
+        self.assertAlmostEqual(parts[0][2][1],35)
         self.assertTrue(all(p[0][0]==0 for p in parts))
 
     def test_slow_grove_frames_stay_one_segment(self):

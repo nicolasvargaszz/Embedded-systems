@@ -65,10 +65,12 @@ def read_raw(path: Path) -> list[Frame]:
         return [Frame(int(r["timestamp"]), int(r["side"]), tuple(float(r[a]) for a in AXES)) for r in reader]
 
 def resample_segments(frames: Iterable[Frame], interval_ms: int = 100, max_gap_ms: int = MAX_GAP_MS):
-    """Match CoachCore::Resampler; split at missing joints, side changes or gaps.
+    """Match the firmware (EIAdapter + CoachCore::Resampler); split at side changes or gaps.
 
-    Linear interpolation requires valid bracketing frames. Never fabricate a long
-    repeated hold to conceal missing inference. Each output segment starts at 0.
+    A frame with a missing joint is skipped, exactly as the Wio skips it before classifying:
+    the valid frames on either side are interpolated, as long as they are at most max_gap_ms
+    apart. Splitting there instead threw away training data the Wio would have used. Never
+    fabricate a long repeated hold to conceal missing inference. Each segment starts at 0.
     """
     segment = []
     previous = None
@@ -78,13 +80,13 @@ def resample_segments(frames: Iterable[Frame], interval_ms: int = 100, max_gap_m
             if frame.timestamp == previous.timestamp:
                 continue
             raise ValueError("Raw timestamps must be increasing")
+        if not frame.valid:
+            continue
         broken = previous is not None and (frame.side != previous.side or frame.timestamp - previous.timestamp > max_gap_ms)
-        if not frame.valid or broken:
+        if broken:
             if segment:
                 yield segment
             segment, previous = [], None
-        if not frame.valid:
-            continue
         if previous is None:
             start = frame.timestamp
             next_time = start + interval_ms
