@@ -243,6 +243,7 @@ the XIAO. Cloud delivery is best effort; `docs/BLYNK.md` describes the limits.
 | `tools/grabar.py`, `dataset.py` | Serial recorder and matching resampling/export logic |
 | `tools/export_ei.py` | Re-export existing raw recordings into a fresh directory |
 | `tools/split_dataset.py` | Participant-disjoint training/testing folders |
+| `tools/replay.py`, `replay.cpp` | Run the firmware rep counter on raw recordings and score it against the real rep count |
 | `tools/evaluate_predictions.py` | Confusion matrix, per-class F1 and macro F1 |
 | `tools/install_arduino.py`, `build.py` | Dependency setup, compile and explicit upload |
 | `tools/run_tests.py`, `tests/` | Automated logic and dataset checks |
