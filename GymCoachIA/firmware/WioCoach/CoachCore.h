@@ -132,6 +132,7 @@ class RepCounter {
   Phase phase_ = Phase::SeekRest;
   Mean3 smooth_;
   float baseline_ = 0, peak_ = 0, back_ = 0, lo_ = 180, hi_ = 0, torso_ = 0;
+  float lastTorso_ = NAN;  // previous frame's torso: a lean must last two frames to count
   float rawPeak_ = 0;  // deepest raw (unsmoothed) frame: range is judged on it, one good frame is enough
   uint32_t start_ = 0, turn_ = 0, lastMotion_ = 0, lastSeen_ = 0;
   bool seen_ = false, resting_ = false;
@@ -142,11 +143,14 @@ class RepCounter {
   void track(float a, float t) {
     if (a < lo_) lo_ = a;
     if (a > hi_) hi_ = a;
-    if (finite(t) && t > torso_) torso_ = t;
+    // One noisy frame (a shoulder or hip keypoint jumping) was enough to fail a good squat with
+    // "chest up"; a real lean lasts well over one frame at ~3 fps, so use the lower of two in a row.
+    if (finite(t) && finite(lastTorso_)) torso_ = std::fmax(torso_, std::fmin(t, lastTorso_));
+    lastTorso_ = t;
   }
   void beginCycle(float a, float t, uint32_t now) {
     phase_ = Phase::Outbound; start_ = turn_ = lastMotion_ = now;
-    peak_ = rawPeak_ = p_.direction * a; lo_ = hi_ = p_.direction * baseline_; torso_ = 0;
+    peak_ = rawPeak_ = p_.direction * a; lo_ = hi_ = p_.direction * baseline_; torso_ = 0; lastTorso_ = NAN;
     track(a, t);
   }
   RepEvent finish(uint32_t now) {

@@ -62,5 +62,10 @@ int main() {
     assert(bestSide(p,Exercise::Curl,true)==-1 && chooseSide(p,Exercise::Curl,true)>=0); ++checks;
     assert(chooseSide(p,Exercise::Squat,true)==-1); ++checks;  // a squat really needs the ankle
   }
+  // One noisy torso frame must not fail a good squat; a lean held for two frames must.
+  { Driver d(Exercise::Squat); d.hold(170); d.ramp(170,80); d.frame(80,60); d.hold(80,3); d.ramp(80,170); d.hold(170);
+    assert(d.c.good==1 && d.c.bad==0); ++checks; }
+  { Driver d(Exercise::Squat); d.hold(170); d.ramp(170,80); d.frame(80,60); d.frame(80,60); d.hold(80,3); d.ramp(80,170); d.hold(170);
+    assert(d.c.bad==1 && (d.events[0].faults&Torso)); ++checks; }
   std::printf("%d core checks passed\n",checks);
 }
