@@ -1,19 +1,19 @@
 GYM COACH IA - COMANDOS PARA EL MID DEMO (no necesitan internet)
 ================================================================
 
-0) Ver en que puerto esta el Wio (hoy fue /dev/cu.usbmodem101; si cambia, reemplazalo abajo)
+0) Ver que el Wio esta conectado (los comandos de abajo toman el puerto solos)
 
    ls /dev/cu.usbmodem*
 
 
 1) (Opcional) Probar salidas: RGB, LEDs y buzzer, sin camara
 
-   python3 ~/Desktop/Code/embedded/GymCoachIA/tools/build.py wio --self-test --no-servo --upload /dev/cu.usbmodem101
+   python3 ~/Desktop/Code/embedded/GymCoachIA/tools/build.py wio --self-test --no-servo --upload $(ls /dev/cu.usbmodem* | head -1)
 
 
 2) Cargar el firmware del demo (modelo de Edge Impulse, sin servo)
 
-   python3 ~/Desktop/Code/embedded/GymCoachIA/tools/build.py wio --ei --no-servo --upload /dev/cu.usbmodem101
+   python3 ~/Desktop/Code/embedded/GymCoachIA/tools/build.py wio --ei --no-servo --upload $(ls /dev/cu.usbmodem* | head -1)
 
    En el Wio: con el stick elegir AUTO (EI) y apretar.
 
@@ -34,7 +34,7 @@ GYM COACH IA - COMANDOS PARA EL MID DEMO (no necesitan internet)
 3b) Solo voz, sin panel (lo de antes). Para acomodarse en el encuadre agregar --camara
     y despues cortarlo, porque mandar la imagen pone lento al Wio.
 
-   ~/.venvs/gym-coach/bin/python ~/Desktop/Code/embedded/GymCoachIA/tools/probar_modelo.py --en-vivo --port /dev/cu.usbmodem101
+   ~/.venvs/gym-coach/bin/python ~/Desktop/Code/embedded/GymCoachIA/tools/probar_modelo.py --en-vivo --port $(ls /dev/cu.usbmodem* | head -1)
 
 
 PLAN B - Vision AI enchufada directo a la compu por USB-C (sin Wio)
