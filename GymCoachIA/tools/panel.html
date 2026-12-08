@@ -262,11 +262,11 @@ function wioHint() {
 function framingWarning(now) {
   const recent = frames.filter(f => now - f.t <= 3);
   if (recent.length < 4 || Date.now() - lastFull < 1500) return "";
-  if (recent.every(f => f.side < 0)) return "The camera can't see anyone: stand sideways, 2–3 m away, whole body in the frame.";
+  if (recent.every(f => f.side < 0)) return "The camera can't see anyone: stand sideways about 3 m away, whole body in the frame.";
   const missing = i => recent.filter(f => f.a[i] == null).length / recent.length;
   if (missing(1) > 0.4) return "The camera can't see your legs: move it back or lower so your feet are in the frame.";
   if (missing(0) > 0.4) return "The camera can't see your arm: keep the arm closer to the camera visible.";
-  return "Step back: the camera can't see your whole body. Stand sideways, 2–3 m away.";
+  return "Step back: the camera can't see your whole body. Stand sideways, about 3 m away.";
 }
 
 function onFrame(f) {
