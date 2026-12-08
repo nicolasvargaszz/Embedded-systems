@@ -5,6 +5,7 @@ import argparse
 import csv
 import json
 import re
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -25,9 +26,13 @@ def arguments():
     p.add_argument("--seconds", type=float, default=60)
     p.add_argument("--output", type=Path, default=Path("data"))
     p.add_argument("--notes", default="")
+    p.add_argument("--reps", type=int, help="Reps really done, counted by a person; asked at the end if omitted "
+                   "(lets tools/replay.py score the counter)")
     a = p.parse_args()
     if a.serie < 1 or a.seconds <= 0:
         p.error("--serie and --seconds must be positive")
+    if a.reps is not None and a.reps < 0:
+        p.error("--reps cannot be negative")
     return a
 
 def main():
@@ -84,11 +89,15 @@ def main():
         print(f"Recording stopped: {error}")
     if not raw.exists():
         raise SystemExit(1)
+    real_reps = args.reps
+    if real_reps is None and args.label != "descanso" and sys.stdin.isatty():
+        answer = input("How many reps were really done? (Enter to skip) ").strip()
+        real_reps = int(answer) if answer.isdigit() else None
     outputs = export(raw, args.output / "ei") if frames else []
     duration = ((last_t - first_t) / 1000) if frames > 1 else 0
     fps = (frames - 1) / duration if duration else 0
     metadata = dict(label=args.label, participant=args.persona, side=args.lado, series=args.serie,
-                    notes=args.notes, frames=frames, valid_frames=valid, actual_fps=round(fps, 3),
+                    notes=args.notes, real_reps=real_reps, frames=frames, valid_frames=valid, actual_fps=round(fps, 3),
                     duration_seconds=duration, stopped_because=reason, axes=list(AXES),
                     exported_files=[str(p) for p in outputs], sample_interval_ms=100,
                     max_interpolation_gap_ms=MAX_GAP_MS, raw_file=str(raw))
