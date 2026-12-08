@@ -6,18 +6,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Workspace for the **2026 NTUST Embedded Systems course** (Lecturer: David Tseng / CAVEDU). Git repo,
 pushed to the public <https://github.com/nicolasvargaszz/Embedded-systems> so teammates can clone it;
-the course doc and `temas_de_años_anteriores/` are git-ignored (other cohorts' names/grades). Layout:
+the course doc and `temas_de_años_anteriores/` are git-ignored (other cohorts' names/grades).
 
-- `2026 NTUST embedded system Course Info.docx` / `.pdf` — the live course document (schedule,
-  assignment specs, code templates, links). Source of truth for every requirement.
-- `clases/<activity>/<activity>.ino` — in-class checkpoints (servo, mic, DHT20, RGB).
-- `vision_wio/` — Grove Vision AI V2 → Wio over I2C with live camera on the LCD.
-- `proyecto/` — `coach_pc.py` (laptop viewer + dataset recorder, Vision AI over USB), pose model, `datos/`.
+- `2026 NTUST embedded system Course Info.docx` / `.pdf` — the live course document. Source of
+  truth for every requirement.
 - `GymCoachIA/` — teammates' full Wio firmware + tools (made with ChatGPT; own README, isolated `.arduino/`).
-- `Guia_Gym_Coach_IA.pdf` — the group's semester-project guide (Gym Coach IA: pose-based rep
-  counter + technique checker). Wiring, pin map, dataset protocol, plan.
-- `image/` — kit photos (`componentes.jpeg` = pinout card). `temas_de_años_anteriores/` — previous
-  cohorts' final-project PDFs.
+- `image/componentes.jpeg` — the pinout card.
 
 Keep it lean: one folder per sketch, no extra scaffolding.
 
