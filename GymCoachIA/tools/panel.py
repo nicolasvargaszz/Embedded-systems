@@ -144,7 +144,10 @@ class Lector:
             rep = {"t": datetime.now().strftime("%H:%M:%S"), "epoch": time.time(),
                    "exercise": contado or self.bus.exercise or "?",
                    "valid": campos.get("valid") == "1", "faults": int(campos.get("faults", 0)),
-                   "ms": int(campos.get("duration_ms", 0))}
+                   "ms": int(campos.get("duration_ms", 0)),
+                   # deepest/highest counted angle and chest lean of this rep (empty on older firmware)
+                   "min": numero(campos.get("min_deg", "nan")), "max": numero(campos.get("max_deg", "nan")),
+                   "torso": numero(campos.get("torso_deg", "nan"))}
             self.bus.reps.append(rep)
             self.guardar(rep)
             self.bus.emit("rep", **rep)
@@ -166,9 +169,10 @@ class Lector:
         if not self.csv:
             carpeta = RAIZ / "data" / "sesiones"; carpeta.mkdir(parents=True, exist_ok=True)
             self.csv = carpeta / f"sesion_{datetime.now():%Y%m%d_%H%M%S}.csv"
-            self.csv.write_text("time,exercise,valid,faults,duration_ms\n")
+            self.csv.write_text("time,exercise,valid,faults,duration_ms,min_deg,max_deg,torso_deg\n")
         with self.csv.open("a", newline="") as f:
-            csv.writer(f).writerow([rep["t"], rep["exercise"], int(rep["valid"]), rep["faults"], rep["ms"]])
+            csv.writer(f).writerow([rep["t"], rep["exercise"], int(rep["valid"]), rep["faults"], rep["ms"],
+                                    *("" if rep[k] is None else rep[k] for k in ("min", "max", "torso"))])
 
 def servidor(bus: Bus, puerto: int, lector: Lector) -> ThreadingHTTPServer:
     class Web(BaseHTTPRequestHandler):

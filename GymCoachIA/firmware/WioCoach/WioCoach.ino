@@ -205,7 +205,10 @@ void readPose() {
       outputs.beep(event.valid ? 1 : 2); outputs.reps(counter.good, goal);
       if (Serial) {
         Serial.print("# rep valid="); Serial.print(event.valid); Serial.print(" faults="); Serial.print(event.faults);
-        Serial.print(" duration_ms="); Serial.println(event.durationMs);
+        Serial.print(" duration_ms="); Serial.print(event.durationMs);
+        // Range of the counted angle and the sustained chest lean: the panel logs them per rep.
+        Serial.print(" min_deg="); Serial.print(event.minimum, 1); Serial.print(" max_deg="); Serial.print(event.maximum, 1);
+        Serial.print(" torso_deg="); Serial.println(event.maxTorso, 1);
       }
       if (counter.good >= goal) finishSet();
     }

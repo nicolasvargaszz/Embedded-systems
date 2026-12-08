@@ -163,7 +163,9 @@ function render() {
   if (last) {
     $("last").textContent = last.valid ? "Good rep" : faultText(last.faults);
     $("last").className = last.valid ? "good" : "bad";
-    $("lastinfo").textContent = `${NAMES[last.exercise] || "—"} · ${secs(last.ms)} · ${last.t}`;
+    // squats also show the chest lean the Wio judged (sustained over two frames)
+    const lean = last.exercise === "sentadilla" && last.torso != null ? ` · chest lean ${Math.round(last.torso)}°` : "";
+    $("lastinfo").textContent = `${NAMES[last.exercise] || "—"} · ${secs(last.ms)}${lean} · ${last.t}`;
   } else {
     $("last").textContent = "—"; $("last").className = ""; $("lastinfo").textContent = "Waiting for the first rep";
   }
