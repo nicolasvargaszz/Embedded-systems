@@ -48,6 +48,21 @@ class DatasetTests(unittest.TestCase):
         core=(Path(__file__).resolve().parents[1]/'firmware/WioCoach/CoachCore.h').read_text()
         self.assertIn(f'RESAMPLE_MAX_GAP_MS = {MAX_GAP_MS};',core)
 
+    def test_panel_thresholds_match_firmware(self):
+        # the panel draws the Wio's thresholds; tuning CoachCore.h must update panel.html too
+        import re
+        root=Path(__file__).resolve().parents[1]
+        core=(root/'firmware/WioCoach/CoachCore.h').read_text()
+        page=(root/'tools/panel.html').read_text()
+        rule=r'p\.startGate = [\d.]+; p\.goodRest = ([\d.]+); p\.target = ([\d.]+);'
+        for head,label in [(r'if \(e == Exercise::Curl\) \{ ','curl'),(r'if \(e == Exercise::Squat\) \{ ','sentadilla'),(r'else \{ ','extension')]:
+            fw=re.search(head+rule,core)
+            ui=re.search(label+r': \{ angle: \d, start: ([\d.]+), target: ([\d.]+)',page)
+            self.assertIsNotNone(fw,label); self.assertIsNotNone(ui,label)
+            self.assertEqual(fw.groups(),ui.groups(),label)
+        self.assertEqual(re.search(r'float maxTorso = ([\d.]+);',core).group(1),
+                         re.search(r'maxTorso: ([\d.]+)',page).group(1))
+
     def test_export_and_no_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); raw=root/'curl.p03_izq_s001_time.csv'

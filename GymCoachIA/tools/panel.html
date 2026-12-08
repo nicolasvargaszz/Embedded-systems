@@ -118,7 +118,8 @@ const NAMES = { curl: "Bicep curl", sentadilla: "Squat", extension: "Leg extensi
 const ORDER = ["curl", "sentadilla", "extension", "descanso"];
 const FAULTS = [[8, "Chest up"], [1, "Incomplete range"], [2, "Did not return to start"], [4, "Too fast"]];
 // Same thresholds as the Wio (CoachCore.h profile): which angle counts and where the rep must reach.
-const PROFILE = { curl: { angle: 0, start: 120, target: 90 }, sentadilla: { angle: 1, start: 145, target: 135 },
+// maxTorso: chest lean limit (degrees from vertical) that fails a squat with "Chest up".
+const PROFILE = { curl: { angle: 0, start: 120, target: 90 }, sentadilla: { angle: 1, start: 145, target: 135, maxTorso: 45 },
                   extension: { angle: 1, start: 130, target: 135 } };
 const COLORS = ["#38bdf8", "#fb923c", "#a78bfa", "#8a94a3"];
 const WINDOW = 20;
@@ -147,7 +148,8 @@ function showExercise(label) {
   exercise = label;
   $("exercise").textContent = NAMES[label] || "—";
   const p = PROFILE[label];
-  $("targetkey").innerHTML = p ? `<i style="background:var(--green)"></i>Target ${p.target}° · start ${p.start}°` : "";
+  $("targetkey").innerHTML = p ? `<i style="background:var(--green)"></i>Target ${p.target}° · start ${p.start}°` +
+    (p.maxTorso ? ` · <i style="background:var(--red)"></i>Chest lean limit ${p.maxTorso}°` : "") : "";
 }
 
 function render() {
@@ -199,11 +201,15 @@ function draw() {
     g.setLineDash([6, 6]); g.lineWidth = 2;
     g.strokeStyle = "#2ee59d"; g.beginPath(); g.moveTo(left, Y(p.target)); g.lineTo(right, Y(p.target)); g.stroke();
     g.strokeStyle = "#4b5563"; g.beginPath(); g.moveTo(left, Y(p.start)); g.lineTo(right, Y(p.start)); g.stroke();
+    if (p.maxTorso) {
+      g.strokeStyle = "#f87171"; g.beginPath(); g.moveTo(left, Y(p.maxTorso)); g.lineTo(right, Y(p.maxTorso)); g.stroke();
+      g.fillStyle = "#f87171"; g.fillText(`chest lean limit ${p.maxTorso}°`, left + 6, Y(p.maxTorso) - 6);
+    }
     g.setLineDash([]);
   }
   frames = frames.filter(f => now - f.t <= WINDOW + 1);
   for (let i = 3; i >= 0; i--) {
-    const main = p && p.angle === i;
+    const main = p && (p.angle === i || (i === 3 && p.maxTorso));  // in a squat the torso lean matters too
     g.strokeStyle = COLORS[i]; g.lineWidth = main ? 4 : 2; g.globalAlpha = p && !main ? 0.45 : 1;
     g.beginPath(); let pen = false, prev = null;
     for (const f of frames) {
@@ -215,6 +221,15 @@ function draw() {
     g.stroke();
   }
   g.globalAlpha = 1;
+  if (p && p.maxTorso) {  // torso drawn red wherever it leans past the limit
+    g.strokeStyle = "#f87171"; g.lineWidth = 5;
+    for (let j = 1; j < frames.length; j++) {
+      const a = frames[j - 1], b = frames[j];
+      if (a.a[3] == null || b.a[3] == null || b.t - a.t > 1.5) continue;
+      if (a.a[3] <= p.maxTorso && b.a[3] <= p.maxTorso) continue;
+      g.beginPath(); g.moveTo(X(a.t), Y(a.a[3])); g.lineTo(X(b.t), Y(b.a[3])); g.stroke();
+    }
+  }
   if (firstRep) {
     const s = Math.floor(Date.now() / 1000 - firstRep);
     $("clock").textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
