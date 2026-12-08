@@ -58,7 +58,7 @@ public:
       pose.p[i].x = k.points[i].x; pose.p[i].y = k.points[i].y; pose.p[i].score = k.points[i].score;
     }
     int side = requestedSide >= 0 ? requestedSide : lockedSide_;
-    if (side < 0) side = coach::bestSide(pose, exercise, allJoints, settings::MIN_SCORE);
+    if (side < 0) side = coach::chooseSide(pose, exercise, allJoints, settings::MIN_SCORE);
     if (side >= 0 && lockSide) lockedSide_ = side;
     value = coach::angles(pose, side, settings::MIN_SCORE);
     return allJoints ? value.allValid() : value.validFor(exercise);

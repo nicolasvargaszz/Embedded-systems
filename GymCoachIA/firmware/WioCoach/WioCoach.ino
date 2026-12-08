@@ -183,7 +183,9 @@ void logFrame() {
 }
 void readPose() {
   const bool needsAll = streaming || choice == 3;
-  frameValid = vision.read(exercise, needsAll, mode == Mode::Running || streaming || choice == 3);
+  const bool allSeen = vision.read(exercise, needsAll, mode == Mode::Running || streaming || choice == 3);
+  // While counting, a frame is usable if it has this exercise's joints (the classifier alone needs all four).
+  frameValid = mode == Mode::Running ? vision.value.validFor(exercise) : allSeen;
   const uint32_t now = vision.frameMs;
   const uint32_t dt = now - lastVision;
   if (lastVision && dt) fps = fps == 0 ? 1000.0f / dt : 0.8f * fps + 0.2f * 1000.0f / dt;

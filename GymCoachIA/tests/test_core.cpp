@@ -55,5 +55,12 @@ int main() {
   { Pose p; for(int i=0;i<17;++i){p.p[i].x=i%3*30; p.p[i].y=i*20; p.p[i].score=i%2?90:60;}
     assert(bestSide(p,Exercise::Curl,false)==0); p.p[7].score=10; assert(bestSide(p,Exercise::Curl,false)==1); ++checks;
   }
+  // Feet out of frame: no side has all four angles, but a curl must still get its arm.
+  { Pose p; for(int i=0;i<17;++i){p.p[i].x=i%3*30; p.p[i].y=i*20; p.p[i].score=90;}
+    assert(chooseSide(p,Exercise::Curl,true)==bestSide(p,Exercise::Curl,true)); ++checks;
+    p.p[15].score=p.p[16].score=0;
+    assert(bestSide(p,Exercise::Curl,true)==-1 && chooseSide(p,Exercise::Curl,true)>=0); ++checks;
+    assert(chooseSide(p,Exercise::Squat,true)==-1); ++checks;  // a squat really needs the ankle
+  }
   std::printf("%d core checks passed\n",checks);
 }

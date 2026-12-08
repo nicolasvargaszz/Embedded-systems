@@ -71,6 +71,13 @@ inline int bestSide(const Pose& p, Exercise e, bool requireAll, uint8_t threshol
   }
   return result;
 }
+// The classifier needs all four angles, so a side with all of them wins. If neither side has
+// them (e.g. feet out of frame during a curl), fall back to the joints this exercise needs:
+// without this, curls stopped counting whenever the panel or AUTO mode was on.
+inline int chooseSide(const Pose& p, Exercise e, bool preferAll, uint8_t threshold = 50) {
+  const int side = bestSide(p, e, preferAll, threshold);
+  return side >= 0 || !preferAll ? side : bestSide(p, e, false, threshold);
+}
 // Mean of the last frames. Two, not three: at ~3 fps three frames span over a second and shave
 // the bottom off a rep (a curl to 42 deg read as 59, flagged as incomplete range).
 constexpr unsigned SMOOTH_FRAMES = 2;
