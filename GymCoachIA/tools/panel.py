@@ -3,7 +3,8 @@
 
 Reads what the Wio already prints over USB with STREAM 1 and no camera image, so the Wio keeps
 its speed: joint angles, Edge Impulse predictions and every counted rep. Reconnects on its own
-when the Wio drops or reboots, announces each new exercise in English (macOS `say`) and saves
+when the Wio drops or reboots, speaks in English (macOS `say`): the new exercise, the count of
+each good rep and a few words of encouragement; and saves
 the reps of each session as CSV in data/sesiones/. Works offline.
 """
 from __future__ import annotations
@@ -22,6 +23,7 @@ from serial.tools import list_ports
 
 RAIZ = Path(__file__).resolve().parents[1]
 HTML = Path(__file__).with_name("panel.html")
+ANIMO = ["Nice one!", "Keep it up!", "Great form!", "You got this!", "Strong!"]
 ENGLISH = {"curl": "Bicep curl", "sentadilla": "Squat", "extension": "Leg extension", "descanso": "Rest"}
 
 class Bus:
@@ -67,6 +69,24 @@ class Lector:
         self.csv: Path | None = None
         self.serial: serial.Serial | None = None
         self.escribir = threading.Lock()
+        self.voceando: subprocess.Popen | None = None
+        self.buenas = 0  # good reps in the current set, for the spoken count
+
+    def decir(self, texto: str) -> None:
+        """Says it out loud, cutting the previous phrase so the count never falls behind."""
+        if not self.voz: return
+        if self.voceando and self.voceando.poll() is None: self.voceando.terminate()
+        try: self.voceando = subprocess.Popen(["say", "-v", "Samantha", "-r", "200", texto])
+        except OSError: pass
+
+    def cantar_rep(self, rep: dict) -> None:
+        if not rep["valid"]: self.decir("Watch your form"); return
+        self.buenas += 1
+        n, meta = self.buenas, self.bus.mode.get("goal", 0)
+        if meta and n == meta: self.decir(f"{n}! Set complete, great job!")
+        elif meta and n == meta - 1: self.decir(f"{n}. Last one!")
+        elif n % 5 == 0: self.decir(f"{n}. {ANIMO[n // 5 % len(ANIMO)]}")
+        else: self.decir(str(n))
 
     def enviar(self, comando: bytes) -> bool:
         """Command for the Wio from the page (START/END); False if it is not connected."""
@@ -113,6 +133,8 @@ class Lector:
         elif linea.startswith("# mode "):
             partes = linea[7:].split()
             datos = dict(par.split("=") for par in partes[1:] if "=" in par)
+            if partes and partes[0] == "running" and self.bus.mode.get("state") != "running":
+                self.buenas = 0; self.decir("Let's go!")
             self.bus.mode = {"state": partes[0] if partes else "", "exercise": datos.get("exercise", ""),
                              "good": int(datos.get("good", 0)), "goal": int(datos.get("goal", 0))}
             self.bus.emit("mode", **self.bus.mode)
@@ -126,6 +148,7 @@ class Lector:
             self.bus.reps.append(rep)
             self.guardar(rep)
             self.bus.emit("rep", **rep)
+            self.cantar_rep(rep)
 
     def estabilizar(self, probs: dict[str, float]) -> None:
         """A new exercise counts after `iguales` equal confident predictions in a row (200 ms each)."""
@@ -136,9 +159,8 @@ class Lector:
         if self.racha >= self.iguales and etiqueta != self.bus.exercise:
             self.bus.exercise = etiqueta
             self.bus.emit("exercise", label=etiqueta)
-            if self.voz:
-                try: subprocess.Popen(["say", "-v", "Samantha", ENGLISH.get(etiqueta, etiqueta)])
-                except OSError: pass
+            if self.bus.mode.get("state") != "running": self.buenas = 0  # mid-set the Wio keeps its exercise
+            self.decir(ENGLISH.get(etiqueta, etiqueta))
 
     def guardar(self, rep: dict) -> None:
         if not self.csv:
@@ -192,7 +214,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--port", help="Serial port of the Wio (default: found automatically)")
     p.add_argument("--web", type=int, default=8000, help="Port of the page on this computer")
-    p.add_argument("--sin-voz", action="store_true", help="Do not announce the exercise out loud")
+    p.add_argument("--sin-voz", action="store_true", help="Silent: no exercise, rep count or encouragement out loud")
     p.add_argument("--iguales", type=int, default=3, help="Equal predictions in a row to switch exercise")
     p.add_argument("--minimo", type=float, default=0.7, help="Minimum confidence of a prediction")
     a = p.parse_args()
