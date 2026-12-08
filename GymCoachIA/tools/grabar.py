@@ -8,7 +8,7 @@ import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from dataset import AXES, RAW_HEADER, LABELS, Clock, parse_line, export
+from dataset import AXES, MAX_GAP_MS, RAW_HEADER, LABELS, Clock, parse_line, export
 
 def safe_name(value: str) -> str:
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", value):
@@ -91,7 +91,7 @@ def main():
                     notes=args.notes, frames=frames, valid_frames=valid, actual_fps=round(fps, 3),
                     duration_seconds=duration, stopped_because=reason, axes=list(AXES),
                     exported_files=[str(p) for p in outputs], sample_interval_ms=100,
-                    max_interpolation_gap_ms=250, raw_file=str(raw))
+                    max_interpolation_gap_ms=MAX_GAP_MS, raw_file=str(raw))
     raw.with_suffix(".json").write_text(json.dumps(metadata, indent=2) + "\n")
     print(f"Raw: {raw}\nActual rate: {fps:.2f} FPS; exported {len(outputs)} contiguous CSV segments.")
     if fps < 8:

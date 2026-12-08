@@ -200,7 +200,7 @@ python3 tools/split_dataset.py data/ei --output data/split \
 
 Record all four labels: `curl`, `sentadilla`, `extension`, `descanso`. The recorder
 saves raw timestamps and metadata, then exports uniform 10 Hz segments. It splits
-at missing joints, side changes or gaps over 250 ms. Short segments are excluded;
+at missing joints, side changes or gaps over 1000 ms (a Grove frame arrives every ~300 ms). Short segments are excluded;
 missing motion is not filled by holding the last angle. Firmware EI sampling uses
 the same interpolation policy. Real camera FPS is reported; an exported 10 Hz
 file is not proof that inference runs at 10 FPS.

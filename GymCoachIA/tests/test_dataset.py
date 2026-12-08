@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from dataset import Frame, Clock, parse_line, resample_segments, export, RAW_HEADER, EI_HEADER
+from dataset import Frame, Clock, parse_line, resample_segments, export, MAX_GAP_MS, RAW_HEADER, EI_HEADER
 from split_dataset import split
 from evaluate_predictions import evaluate
 
@@ -30,10 +30,21 @@ class DatasetTests(unittest.TestCase):
         self.assertEqual(parts[0],[(0,0,90,160,10),(100,100,90,160,10)])
 
     def test_never_bridge_missing_data_or_changed_side(self):
-        f=[Frame(t,side,(a,90,160,10)) for t,side,a in [(0,0,20),(100,0,30),(200,0,float('nan')),(300,0,40),(400,1,50),(800,1,60)]]
+        f=[Frame(t,side,(a,90,160,10)) for t,side,a in [(0,0,20),(100,0,30),(200,0,float('nan')),(300,0,40),(400,1,50),(1500,1,60)]]
         parts=list(resample_segments(f))
         self.assertEqual([len(p) for p in parts],[2,1,1,1])
         self.assertTrue(all(p[0][0]==0 for p in parts))
+
+    def test_slow_grove_frames_stay_one_segment(self):
+        # ~3 fps over I2C (316 ms apart) must not split the recording
+        f=[Frame(i*316,0,(150,160,170,10)) for i in range(10)]
+        parts=list(resample_segments(f))
+        self.assertEqual(len(parts),1)
+        self.assertEqual(len(parts[0]),29)
+
+    def test_gap_matches_firmware(self):
+        core=(Path(__file__).resolve().parents[1]/'firmware/WioCoach/CoachCore.h').read_text()
+        self.assertIn(f'RESAMPLE_MAX_GAP_MS = {MAX_GAP_MS};',core)
 
     def test_export_and_no_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -53,7 +53,8 @@ The header above is a schema, not an example training sample. Features are in
 degrees: shoulder-elbow-wrist, hip-knee-ankle, shoulder-hip-knee and shoulder-hip
 inclination from vertical. Left/right use the same anatomical definitions.
 The firmware classifier and Python exporter both linearly interpolate adjacent
-valid frames on a 100 ms grid. They reset on a gap over 250 ms. No interpolation
+valid frames on a 100 ms grid. They reset on a gap over 1000 ms (`RESAMPLE_MAX_GAP_MS`), because
+over Grove I2C a frame arrives only every ~300-650 ms. No interpolation
 crosses an invalid frame. Segments shorter than 20 samples are not training inputs.
 
 For curl recordings, the lower-body features still need to be visible even though

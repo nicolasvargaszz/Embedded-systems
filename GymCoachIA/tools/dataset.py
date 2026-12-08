@@ -15,6 +15,9 @@ AXES = ("codo", "rodilla", "cadera", "torso")
 RAW_HEADER = ("timestamp", "side", *AXES)
 EI_HEADER = ("timestamp", *AXES)
 LABELS = ("curl", "sentadilla", "extension", "descanso")
+# Same value as RESAMPLE_MAX_GAP_MS in CoachCore.h (a test keeps them equal). Over Grove I2C the
+# Wio gets a frame every ~300-650 ms, so a smaller limit splits every recording into 1-frame pieces.
+MAX_GAP_MS = 1000
 
 @dataclass(frozen=True)
 class Frame:
@@ -61,7 +64,7 @@ def read_raw(path: Path) -> list[Frame]:
             raise ValueError(f"Unexpected raw CSV columns in {path}")
         return [Frame(int(r["timestamp"]), int(r["side"]), tuple(float(r[a]) for a in AXES)) for r in reader]
 
-def resample_segments(frames: Iterable[Frame], interval_ms: int = 100, max_gap_ms: int = 250):
+def resample_segments(frames: Iterable[Frame], interval_ms: int = 100, max_gap_ms: int = MAX_GAP_MS):
     """Match CoachCore::Resampler; split at missing joints, side changes or gaps.
 
     Linear interpolation requires valid bracketing frames. Never fabricate a long
