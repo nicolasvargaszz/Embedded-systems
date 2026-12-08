@@ -113,7 +113,8 @@ class Lector:
                             continue
                         ultimo = time.time()
                         if linea.startswith("# GymCoachIA"): s.write(b"CAM 0\nSTREAM 1\n")  # the Wio rebooted
-                        self.procesar(linea)
+                        try: self.procesar(linea)
+                        except (ValueError, KeyError): pass  # a garbled line (e.g. on reconnect) must not kill the reader
             except (serial.SerialException, OSError):
                 self.serial = None
                 self.bus.set_status(False, "Wio disconnected: reconnecting...")
