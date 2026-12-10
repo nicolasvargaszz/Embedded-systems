@@ -156,9 +156,15 @@ Todos los comandos se corren dentro de `GymCoachIA/`.
 
    ```bash
    python3 tools/install_ei.py ~/Downloads/ei-gym-coach-ia-arduino-*.zip
+   python3 tools/replay.py data/raw/*p4_*.csv --modelo   # antes de flashear: el modelo en la compu
    python3 tools/build.py wio --ei --no-servo --upload $(ls /dev/cu.usbmodem* | head -1)
    ~/.venvs/gym-coach/bin/python tools/panel.py --chequeo   # firmware, cámara, fps, cuerpo, EI
    ```
+
+   `--modelo` compila la librería de EI para la Mac (una vez, ~20 s) y pasa las grabaciones por el
+   mismo `EIAdapter.h` del Wio. Muestra el F1 por ventana y por persona, la matriz de confusión y qué
+   haría AUTO en cada grabación: qué ejercicio elige, en cuánto tiempo, si cambia mal y cuántas reps
+   cuenta contra las reales. Sirve para comparar modelos sin flashear.
 
    `--chequeo` muestra `ei=1137615/<versión>`: así se confirma que el Wio tiene el modelo nuevo.
 

@@ -52,5 +52,20 @@ class SweepTests(unittest.TestCase):
             self.assertGreaterEqual(float(best.split()[1]), 100)  # target column
             self.assertIn("sentadilla: no recordings with real reps", text)
 
+@unittest.skipUnless(list(replay.LIBRARIES.glob("*_inferencing")) and
+                     (ROOT / "firmware" / "WioCoach" / "ei_model.h").is_file(), "no Edge Impulse model installed")
+class ModelReplayTests(unittest.TestCase):
+    def test_installed_model_runs_on_the_laptop(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            raw = write(Path(temporary), "curl.p1_der_s001_x", curls(4, 60), real=4)
+            with raw.open("rb") as f:
+                out = replay.subprocess.run([str(replay.binary_ei()), "modelo"], stdin=f, capture_output=True,
+                                            text=True, check=True).stdout
+        windows = [l for l in out.splitlines() if l.startswith("WIN")]
+        self.assertGreater(len(windows), 50)  # one prediction every 200 ms once 2 s are buffered
+        labels = {dict(p.split("=") for p in l.split()[1:])["label"] for l in windows}
+        self.assertTrue(labels <= {"curl", "sentadilla", "extension", "descanso"}, labels)
+        self.assertTrue(out.splitlines()[-1].startswith("SUMMARY identified="))
+
 if __name__ == "__main__":
     unittest.main()
