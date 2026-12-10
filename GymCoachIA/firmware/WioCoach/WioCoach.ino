@@ -71,6 +71,18 @@ void logMode() {
   Serial.print(" good="); Serial.print(counter.good); Serial.print(" bad="); Serial.print(counter.bad);
   Serial.print(" goal="); Serial.println(goal);
 }
+// "# GymCoachIA v2 build=<date time> ei=<project>/<deploy> servo=<0|1>": which firmware and model are
+// flashed. Printed at boot and on STATUS (panel.py --chequeo reads it). The prefix tells the panel the
+// Wio rebooted, so keep it.
+void printVersion() {
+  Serial.print("# GymCoachIA v2 build="); Serial.print(__DATE__); Serial.print(' '); Serial.print(__TIME__);
+#if COACH_USE_EI
+  Serial.print(" ei="); Serial.print(EI_CLASSIFIER_PROJECT_ID); Serial.print('/'); Serial.print(EI_CLASSIFIER_PROJECT_DEPLOY_VERSION);
+#else
+  Serial.print(" ei=0");
+#endif
+  Serial.print(" servo="); Serial.println(COACH_USE_SERVO);
+}
 void startSet(Exercise e) {
   if (summaryPending) return;
   exercise = e; counter.configure(e, coach::profile(e)); setMs = 0;
@@ -153,7 +165,10 @@ void handleCommand() {
   else if (!strcmp(command, "SIDE AUTO")) { sideChoice = -1; vision.requestedSide = -1; vision.unlock(); }
   else if (!strcmp(command, "SIDE LEFT")) { sideChoice = 0; vision.requestedSide = 0; vision.unlock(); }
   else if (!strcmp(command, "SIDE RIGHT")) { sideChoice = 1; vision.requestedSide = 1; vision.unlock(); }
-  else if (!strcmp(command, "STATUS")) { Serial.print("# vision_error="); Serial.print(vision.lastError); Serial.print(" queue="); Serial.println(uplink.queued()); return; }
+  else if (!strcmp(command, "STATUS")) {
+    printVersion();
+    Serial.print("# vision_error="); Serial.print(vision.lastError); Serial.print(" queue="); Serial.println(uplink.queued()); return;
+  }
   else { Serial.println("# commands: STREAM 1|0, START, END, SIDE AUTO|LEFT|RIGHT, STATUS"); return; }
   counter.loseTracking(); classifier.reset();
 }
@@ -288,7 +303,7 @@ void setup() {
 #if !COACH_SELF_TEST
   vision.begin();
 #endif
-  lastLoop = millis(); Serial.println("# GymCoachIA v1; type STATUS or STREAM 1");
+  lastLoop = millis(); printVersion();
 }
 void loop() {
   uint32_t now = millis();

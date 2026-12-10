@@ -15,6 +15,7 @@ import subprocess
 import threading
 import time
 import webbrowser
+from collections import Counter
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -175,6 +176,73 @@ class Lector:
             csv.writer(f).writerow([rep["t"], rep["exercise"], int(rep["valid"]), rep["faults"], rep["ms"],
                                     *("" if rep[k] is None else rep[k] for k in ("min", "max", "torso"))])
 
+def evaluar_chequeo(lineas: list[str], min_fps: float = 2.5, min_cuerpo: float = 0.8) -> list[tuple[bool, str]]:
+    """PASS/FAIL list from what the Wio printed during the check (STREAM 1 + STATUS)."""
+    version = next((l for l in lineas if l.startswith("# GymCoachIA")), None)
+    estado = next((l for l in lineas if l.startswith("# vision_error=")), None)
+    modo = next((l for l in reversed(lineas) if l.startswith("# mode ")), None)
+    cuadros = [l.split(",") for l in lineas if l.startswith("F,")]
+    cuadros = [c for c in cuadros if len(c) == 8]
+    tiempos = [int(c[2]) for c in cuadros]
+    completos = sum(all(x != "nan" for x in c[4:]) for c in cuadros)
+    preds = []
+    for l in lineas:
+        if l.startswith("# ei "):
+            try: probs = {k: float(v) for k, v in (par.split("=") for par in l[5:].split())}
+            except ValueError: continue
+            if probs: preds.append(max(probs.items(), key=lambda kv: kv[1]))
+    r = []
+    if version:
+        r.append((True, "Firmware: " + version[2:]))
+        r.append(("ei=0" not in version, "Edge Impulse model in the firmware" if "ei=0" not in version
+                  else "Firmware without the EI model: flash with build.py wio --ei --no-servo --upload PORT"))
+    else:
+        r.append((False, "No version line: old firmware (before v2) or the Wio is not answering STATUS"))
+    if estado:
+        error = estado.split("=")[1].split()[0]
+        r.append((error == "0", f"Vision AI answers (vision_error={error})" if error == "0" else
+                  f"Vision AI error {error}: check the left Grove cable and the camera ribbon, replug USB"))
+    else:
+        r.append((False, "No STATUS answer from the Wio"))
+    fps = (len(tiempos) - 1) * 1000 / (tiempos[-1] - tiempos[0]) if len(tiempos) > 1 and tiempos[-1] > tiempos[0] else 0
+    r.append((fps >= min_fps, f"Camera rate {fps:.1f} fps (need {min_fps:g})"))
+    parte = completos / len(cuadros) if cuadros else 0
+    r.append((parte >= min_cuerpo, f"Whole body (4 angles) in {100 * parte:.0f}% of {len(cuadros)} frames (need "
+              f"{100 * min_cuerpo:.0f}%)" + ("" if parte >= min_cuerpo else ": stand on the X, in profile, feet in frame")))
+    if preds:
+        top = Counter(p[0] for p in preds).most_common(1)[0][0]
+        conf = sum(p[1] for p in preds if p[0] == top) / sum(1 for p in preds if p[0] == top)
+        r.append((True, f"{len(preds)} EI predictions; mostly {top} ({100 * conf:.0f}%)"))
+    else:
+        r.append((False, "No EI predictions: needs the --ei firmware and the whole body in frame"))
+    if modo:
+        r.append((True, "Wio state: " + modo[7:]))
+    return r
+
+def chequeo(port: str | None, segundos: float) -> int:
+    """Pre-demo check: reads the Wio for a few seconds, prints PASS/FAIL and frees the port."""
+    port = port or buscar_wio()
+    if not port:
+        print("[FAIL] Wio not found: plug in the USB cable (and close the panel / Arduino IDE)"); return 1
+    print(f"[PASS] Wio on {port}. Reading {segundos:g} s: stand on the X in profile and stay still...")
+    lineas = []
+    try:
+        with serial.Serial(port, 115200, timeout=0.3, write_timeout=1) as s:
+            time.sleep(0.5); s.reset_input_buffer(); s.write(b"CAM 0\nSTREAM 1\nSTATUS\n")
+            fin = time.time() + segundos
+            while time.time() < fin:
+                linea = s.readline().decode(errors="replace").strip()
+                if linea: lineas.append(linea)
+            s.write(b"STREAM 0\n")
+    except (serial.SerialException, OSError) as e:
+        print(f"[FAIL] Cannot read {port}: {e}. Only one program can use the port: close the panel or Arduino IDE.")
+        return 1
+    resultado = evaluar_chequeo(lineas)
+    for ok, texto in resultado: print(f"[{'PASS' if ok else 'FAIL'}] {texto}")
+    malos = sum(not ok for ok, _ in resultado)
+    print("All good: start the panel." if not malos else f"{malos} problem(s) above.")
+    return 1 if malos else 0
+
 def servidor(bus: Bus, puerto: int, lector: Lector) -> ThreadingHTTPServer:
     class Web(BaseHTTPRequestHandler):
         def log_message(self, *args): pass
@@ -222,7 +290,10 @@ def main():
     p.add_argument("--sin-voz", action="store_true", help="Silent: no exercise, rep count or encouragement out loud")
     p.add_argument("--iguales", type=int, default=3, help="Equal predictions in a row to switch exercise")
     p.add_argument("--minimo", type=float, default=0.7, help="Minimum confidence of a prediction")
+    p.add_argument("--chequeo", nargs="?", type=float, const=10, metavar="SECONDS",
+                   help="Pre-demo check (default 10 s): firmware, camera, fps, whole body, EI; then exit")
     a = p.parse_args()
+    if a.chequeo is not None: raise SystemExit(chequeo(a.port, a.chequeo))
     bus = Bus()
     lector = Lector(bus, a.port, not a.sin_voz, a.iguales, a.minimo)
     threading.Thread(target=lector.correr, daemon=True).start()
