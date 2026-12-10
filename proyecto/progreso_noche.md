@@ -4,7 +4,7 @@ Plan: `proyecto/PLAN_FINAL.md`. Una línea por ítem: estado, último commit, qu
 
 Línea base (19:41): `run_tests.py` en verde, 26 chequeos C++ y 11 tests Python.
 
-- A1 sesión guiada de grabación: PENDIENTE
+- A1 sesión guiada de grabación: HECHO (`grabar.py --sesion p1`, retoma si se corta; 15 tests en verde). Falta probarlo con el Wio real.
 - A2 búsqueda de umbrales (replay --sweep): PENDIENTE
 - A3 chequeo previo y versión del firmware: PENDIENTE
 - A4 encuadre en el panel: PENDIENTE

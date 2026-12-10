@@ -66,15 +66,30 @@ solo en este papel, no en los archivos.
 - Durante cada grabación **otra persona cuenta las reps en voz alta**. Al terminar, `grabar.py`
   pregunta cuántas fueron: escribí el número. Con eso medimos cuánto se equivoca el contador.
 
-### Comando
+### Comando: una sesión por persona
+
+```bash
+python3 tools/grabar.py --sesion p1
+```
+
+Recorre las 12 grabaciones de esa persona en orden rotado: la serie 1 empieza por curl, la 2 por
+sentadilla y la 3 por extensión. La serie 2 alterna cerca y lejos. Antes de cada grabación dice con voz
+qué toca y qué variación hacer. Con Enter arranca una cuenta regresiva de 5 s; `s` saltea y `q` sale.
+Al terminar pide las reps reales que contó la otra persona.
+
+- Mientras graba, cada 2 s avisa qué ángulo falta y qué articulaciones necesita, por ejemplo
+  `falta rodilla en 60% (necesita cadera, rodilla y tobillo)`. Ahí se reencuadra.
+- Si casi no hubo cuadros con las 4 articulaciones, ofrece repetir. La grabación descartada va a
+  `data/descartadas/` y no se usa para entrenar.
+- **Si se corta** (cable, Ctrl+C, `q`), el mismo comando sigue desde donde quedó: saltea lo que ya
+  tiene datos.
+- Opciones: `--series 2 3` graba solo esas series, `--sin-voz` y `--seconds 60` (el valor por defecto).
+
+Para una grabación suelta sigue funcionando el comando de antes:
 
 ```bash
 python3 tools/grabar.py --label curl --persona p1 --lado der --serie 1 --seconds 60 --notes "base"
 ```
-
-Cambiá `--label` (`curl`, `sentadilla`, `extension`, `descanso`), `--persona`, `--serie` y `--notes`
-("base", "cerca", "lejos", "girado"). Alterná los ejercicios entre series para que el cansancio no
-quede todo en el mismo ejercicio.
 
 Al final de cada grabación mirá lo que imprime:
 
