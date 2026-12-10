@@ -25,6 +25,7 @@ from serial.tools import list_ports
 RAIZ = Path(__file__).resolve().parents[1]
 HTML = Path(__file__).with_name("panel.html")
 ANIMO = ["Nice one!", "Keep it up!", "Great form!", "You got this!", "Strong!"]
+CAMARA_MAX_S = 60  # the camera view slows the Wio to ~1.5 fps, so it turns itself off
 ENGLISH = {"curl": "Bicep curl", "sentadilla": "Squat", "extension": "Leg extension", "descanso": "Rest"}
 
 class Bus:
@@ -72,6 +73,8 @@ class Lector:
         self.escribir = threading.Lock()
         self.voceando: subprocess.Popen | None = None
         self.buenas = 0  # good reps in the current set, for the spoken count
+        self.camara_hasta = 0.0  # time the framing view turns off; 0 = off
+        self.puntos: list | None = None  # keypoints of the frame whose image comes next
 
     def decir(self, texto: str) -> None:
         """Says it out loud, cutting the previous phrase so the count never falls behind."""
@@ -96,6 +99,16 @@ class Lector:
             try: self.serial.write(comando + b"\n"); return True
             except (serial.SerialException, OSError): return False
 
+    def camara(self, prender: bool) -> bool:
+        """Framing view: the Wio also sends the JPEG and keypoints (CAM 1) for CAMARA_MAX_S seconds."""
+        if not self.enviar(b"CAM 1" if prender else b"CAM 0"): return False
+        self.camara_hasta = time.time() + CAMARA_MAX_S if prender else 0.0
+        self.bus.emit("camera", on=prender, seconds=CAMARA_MAX_S if prender else 0)
+        return True
+
+    def vigilar_camara(self) -> None:
+        if self.camara_hasta and time.time() > self.camara_hasta: self.camara(False)
+
     def correr(self) -> None:
         while True:
             port = buscar_wio() or self.port
@@ -105,10 +118,12 @@ class Lector:
                 with serial.Serial(port, 115200, timeout=0.3, write_timeout=1) as s:
                     time.sleep(0.5); s.reset_input_buffer(); s.write(b"CAM 0\nSTREAM 1\n")
                     self.serial = s
+                    if self.camara_hasta: self.camara_hasta = 0.0; self.bus.emit("camera", on=False, seconds=0)
                     self.bus.set_status(True, "Live")
                     ultimo = time.time()
                     while True:
                         linea = s.readline().decode(errors="replace").strip()
+                        self.vigilar_camara()
                         if not linea:
                             if time.time() - ultimo > 3: self.bus.set_status(False, "No data from the Wio: check the Vision AI cable")
                             continue
@@ -122,7 +137,14 @@ class Lector:
                 time.sleep(1)
 
     def procesar(self, linea: str) -> None:
-        if linea.startswith("F,"):
+        if linea.startswith("K,"):  # framing view: 17 x (x, y, score), the image follows
+            v = [float(x) for x in linea[2:].split(",")]
+            self.puntos = [v[i:i + 3] for i in range(0, 51, 3)] if len(v) == 51 else None
+        elif linea.startswith("I,"):
+            if self.camara_hasta and len(linea) > 2:
+                self.bus.emit("cam", img=linea[2:], kp=self.puntos)
+            self.puntos = None
+        elif linea.startswith("F,"):
             partes = linea.split(",")
             if len(partes) != 8: return
             self.bus.set_status(True, "Live")
@@ -257,7 +279,9 @@ def servidor(bus: Bus, puerto: int, lector: Lector) -> ThreadingHTTPServer:
                 self.send_header("Cache-Control", "no-cache"); self.end_headers()
                 seq = bus.seq
                 inicio = [{"type": "reps", "items": bus.reps}, {"type": "status", **bus.status},
-                          {"type": "exercise", "label": bus.exercise}, {"type": "mode", **bus.mode}]
+                          {"type": "exercise", "label": bus.exercise}, {"type": "mode", **bus.mode},
+                          {"type": "camera", "on": bool(lector.camara_hasta),
+                           "seconds": max(0, round(lector.camara_hasta - time.time()))}]
                 try:
                     for e in inicio: self.wfile.write(f"data: {json.dumps(e)}\n\n".encode())
                     self.wfile.flush()
@@ -272,6 +296,9 @@ def servidor(bus: Bus, puerto: int, lector: Lector) -> ThreadingHTTPServer:
                 self.send_error(404)
 
         def do_POST(self):
+            if self.path in ("/camera/on", "/camera/off"):
+                ok = lector.camara(self.path == "/camera/on")
+                self.send_response(204 if ok else 503); self.end_headers(); return
             if self.path in ("/start", "/end"):
                 ok = lector.enviar(b"START" if self.path == "/start" else b"END")
                 self.send_response(204 if ok else 503); self.end_headers(); return

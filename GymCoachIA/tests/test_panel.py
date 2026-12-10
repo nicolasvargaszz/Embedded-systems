@@ -36,5 +36,44 @@ class ChequeoTests(unittest.TestCase):
         self.assertFalse(result[0][0])
         self.assertIn("old firmware", result[0][1])
 
+@unittest.skipUnless(importlib.util.find_spec("serial"), "pyserial required")
+class FramingTests(unittest.TestCase):
+    def setUp(self):
+        import json, panel
+        self.json, self.panel = json, panel
+        self.bus = panel.Bus()
+        self.lector = panel.Lector(self.bus, None, False, 3, 0.7)
+        self.sent = []
+        class FakeSerial:
+            def write(inner, data): self.sent.append(data)
+        self.lector.serial = FakeSerial()
+
+    def events(self, kind):
+        return [self.json.loads(e) for _, e in self.bus.events if self.json.loads(e)["type"] == kind]
+
+    def test_keypoints_and_image_reach_the_page_only_while_on(self):
+        k = "K," + ",".join("100,50,90" for _ in range(17))
+        self.lector.procesar(k); self.lector.procesar("I,/9j/AAAA")
+        self.assertEqual(self.events("cam"), [])  # off: nothing sent to the browser
+        self.assertTrue(self.lector.camara(True))
+        self.assertEqual(self.sent[-1], b"CAM 1\n")
+        self.lector.procesar(k); self.lector.procesar("I,/9j/AAAA")
+        cam = self.events("cam")[-1]
+        self.assertEqual(cam["img"], "/9j/AAAA")
+        self.assertEqual(len(cam["kp"]), 17); self.assertEqual(cam["kp"][0], [100, 50, 90])
+
+    def test_turns_itself_off(self):
+        self.lector.camara(True)
+        self.lector.camara_hasta = 1  # long past
+        self.lector.vigilar_camara()
+        self.assertEqual(self.sent[-1], b"CAM 0\n")
+        self.assertEqual(self.events("camera")[-1]["on"], False)
+        self.assertEqual(self.lector.camara_hasta, 0)
+
+    def test_without_the_wio_it_reports_failure(self):
+        self.lector.serial = None
+        self.assertFalse(self.lector.camara(True))
+        self.assertEqual(self.lector.camara_hasta, 0)
+
 if __name__ == "__main__":
     unittest.main()

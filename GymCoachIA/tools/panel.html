@@ -52,6 +52,12 @@
   .ok-t { color: var(--green); } .bad-t { color: var(--red); }
   .empty { color: var(--muted); padding: 14px 0; }
   .two { grid-column: span 2; }
+  #framing { display: none; grid-template-columns: auto 1fr; gap: 24px; align-items: start; }
+  #framing.on { display: grid; }
+  #camview { width: 480px; height: 480px; background: #0b0e12; border-radius: 10px; }
+  #checks { list-style: none; padding: 0; margin: 10px 0 0; font-size: 20px; line-height: 1.8; }
+  #checks .ok-t::before { content: "✓ "; } #checks .bad-t::before { content: "✗ "; }
+  button.live { background: #10263a; border-color: #1d4f73; color: var(--cyan); }
   @media (max-width: 900px) {
     main { grid-template-columns: 1fr; padding: 16px; }
     .two { grid-column: auto; }
@@ -70,9 +76,19 @@
   <button id="start" class="go" title="Same as pressing the stick on AUTO (EI)">Start set</button>
   <button id="end" title="Same as pressing the stick during a set">End set</button>
   <button id="reset" title="Clear this page and start a new CSV">New session</button>
+  <button id="frame" title="Show the camera image for 60 s to set up the station (slows the Wio meanwhile)">Framing</button>
 </header>
 <div id="banner"></div>
 <main>
+  <section class="card wide" id="framing">
+    <canvas id="camview" width="480" height="480"></canvas>
+    <div>
+      <div class="label">Station check · camera view (turns off by itself)</div>
+      <ul id="checks"><li>Waiting for the first image…</li></ul>
+      <div class="hint">Lens 3.0 m from the feet and 1.0 m high, level. Right side to the camera.
+        Head and feet must stay inside the image at the bottom of a squat too.</div>
+    </div>
+  </section>
   <section class="card">
     <div class="label">Detected exercise · Edge Impulse on the Wio</div>
     <div class="big" id="exercise">—</div>
@@ -279,6 +295,61 @@ function onFrame(f) {
   if (recent.length > 1) $("fps").textContent = ((recent.length - 1) / (f.t - recent[0].t)).toFixed(1) + " fps";
 }
 
+// Framing view: the camera image with the keypoints the pose model found, and what to fix.
+const BONES = [[5,7],[7,9],[6,8],[8,10],[5,6],[5,11],[6,12],[11,12],[11,13],[13,15],[12,14],[14,16]];
+const JOINT = ["nose", "left eye", "right eye", "left ear", "right ear", "shoulder", "shoulder", "elbow", "elbow",
+               "wrist", "wrist", "hip", "hip", "knee", "knee", "ankle", "ankle"];
+let camUntil = 0;
+const camImg = new Image();
+function framingChecks(kp, w, h) {
+  const seen = i => kp[i][2] >= 50;
+  // the side facing the camera has the better keypoints (odd = person's left, even = right)
+  const sideScore = s => [5, 7, 9, 11, 13, 15].reduce((a, i) => a + kp[i + s][2], 0);
+  const s = sideScore(1) >= sideScore(0) ? 1 : 0;
+  const missing = [5, 7, 9, 11, 13, 15].filter(i => !seen(i + s)).map(i => JOINT[i]);
+  const out = [[!missing.length, missing.length ? `Not seen: ${missing.join(", ")}` : "Shoulder, elbow, wrist, hip, knee and ankle seen"]];
+  out.push([s === 1, s === 1 ? "Right side to the camera" : "The camera sees the LEFT side: turn around (right side to the camera)"]);
+  const ys = kp.filter(p => p[2] >= 50).map(p => p[1]);
+  if (ys.length > 3) {
+    const top = Math.min(...ys), bottom = Math.max(...ys);
+    out.push([top > 0.04 * h && bottom < 0.96 * h, `Body ${Math.round(100 * (bottom - top) / h)}% of the image height` +
+      (bottom >= 0.96 * h ? ": feet at the edge, move the camera back" : top <= 0.04 * h ? ": head at the edge, move the camera back" : "")]);
+  }
+  if (seen(5) && seen(6) && seen(11 + s)) {
+    const shoulders = Math.abs(kp[5][0] - kp[6][0]), torso = Math.abs(kp[5 + s][1] - kp[11 + s][1]) || 1;
+    out.push([shoulders / torso < 0.35, shoulders / torso < 0.35 ? "In profile" : "Too frontal: turn to a clean profile"]);
+  }
+  return out;
+}
+function drawCam(e) {
+  camImg.onload = () => {
+    const c = $("camview"), g = c.getContext("2d");
+    const scale = Math.min(c.width / camImg.width, c.height / camImg.height);
+    g.fillStyle = "#0b0e12"; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(camImg, 0, 0, camImg.width * scale, camImg.height * scale);
+    if (!e.kp) return;
+    const P = i => [e.kp[i][0] * scale, e.kp[i][1] * scale];
+    g.lineWidth = 3; g.strokeStyle = "#38bdf8";
+    for (const [a, b] of BONES) if (e.kp[a][2] >= 50 && e.kp[b][2] >= 50) {
+      g.beginPath(); g.moveTo(...P(a)); g.lineTo(...P(b)); g.stroke();
+    }
+    for (let i = 5; i < 17; i++) {
+      g.fillStyle = e.kp[i][2] >= 50 ? "#2ee59d" : "#f87171";
+      g.beginPath(); g.arc(...P(i), 5, 0, 2 * Math.PI); g.fill();
+    }
+    $("checks").innerHTML = framingChecks(e.kp, camImg.width, camImg.height)
+      .map(([ok, t]) => `<li class="${ok ? "ok-t" : "bad-t"}">${t}</li>`).join("");
+  };
+  camImg.src = "data:image/jpeg;base64," + e.img;
+}
+function showCamera(on, seconds) {
+  camUntil = on ? Date.now() + seconds * 1000 : 0;
+  $("framing").classList.toggle("on", on);
+  $("frame").classList.toggle("live", on);
+  if (!on) $("frame").textContent = "Framing";
+}
+setInterval(() => { if (camUntil) $("frame").textContent = `Framing ${Math.max(0, Math.round((camUntil - Date.now()) / 1000))} s`; }, 500);
+
 const es = new EventSource("/events");
 es.onmessage = m => {
   const e = JSON.parse(m.data);
@@ -289,12 +360,15 @@ es.onmessage = m => {
   else if (e.type === "rep") { reps.push(e); firstRep ??= e.epoch; render(); }
   else if (e.type === "reps") { reps = e.items; firstRep = reps.length ? reps[0].epoch : null;
                                 if (!reps.length) $("clock").textContent = "00:00"; render(); }
+  else if (e.type === "camera") showCamera(e.on, e.seconds);
+  else if (e.type === "cam") drawCam(e);
   else if (e.type === "status") { $("status").textContent = e.msg; $("status").className = "pill" + (e.ok ? " ok" : ""); }
 };
 es.onerror = () => { $("status").textContent = "Panel stopped: run tools/panel.py"; $("status").className = "pill"; };
 $("reset").onclick = () => fetch("/reset", { method: "POST" });
 $("start").onclick = () => fetch("/start", { method: "POST" });
 $("end").onclick = () => fetch("/end", { method: "POST" });
+$("frame").onclick = () => fetch(camUntil ? "/camera/off" : "/camera/on", { method: "POST" });
 render();
 requestAnimationFrame(draw);
 </script>

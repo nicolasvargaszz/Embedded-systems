@@ -152,7 +152,8 @@ def grabar_una(connection, label, persona, lado, serie, seconds, output: Path, n
     try:
         with raw.open("x", newline="") as f:
             connection.reset_input_buffer()
-            connection.write(f"SIDE {'LEFT' if lado == 'izq' else 'RIGHT'}\nSTREAM 1\n".encode())
+            # CAM 0: a framing view left on by the panel would halve the frame rate of the recording
+            connection.write(f"CAM 0\nSIDE {'LEFT' if lado == 'izq' else 'RIGHT'}\nSTREAM 1\n".encode())
             writer = csv.writer(f); writer.writerow(RAW_HEADER)
             started = time.monotonic(); report_at = started
             print(f"Recording {label}, participant {persona}, side {lado}. Ctrl+C stops safely.")
