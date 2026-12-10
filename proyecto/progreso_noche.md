@@ -4,8 +4,8 @@ Plan: `proyecto/PLAN_FINAL.md`. Una línea por ítem: estado, último commit, qu
 
 Línea base (19:41): `run_tests.py` en verde, 26 chequeos C++ y 11 tests Python.
 
-- A1 sesión guiada de grabación: HECHO (`grabar.py --sesion p1`, retoma si se corta; 15 tests en verde). Falta probarlo con el Wio real.
-- A2 búsqueda de umbrales (replay --sweep): PENDIENTE
+- A1 sesión guiada de grabación: HECHO (`grabar.py --sesion p1`, retoma si se corta; 15 tests en verde). Commit d1fcb89. Falta probarlo con el Wio real.
+- A2 búsqueda de umbrales: HECHO (`replay.py data/raw --sweep`, test con grabaciones sintéticas). Falta correrlo con datos reales; no cambia umbrales solo.
 - A3 chequeo previo y versión del firmware: PENDIENTE
 - A4 encuadre en el panel: PENDIENTE
 - A5 simular el modelo de EI en la Mac: PENDIENTE
