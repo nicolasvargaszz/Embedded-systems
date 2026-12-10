@@ -102,15 +102,21 @@ Todo queda en `GymCoachIA/data/raw/` (crudo) y `GymCoachIA/data/ei/` (para Edge 
 
 ## 4. Después de grabar
 
-1. **Revisar el contador en la compu**, con el mismo código del Wio:
+Todos los comandos se corren dentro de `GymCoachIA/`.
+
+1. **Afinar el contador en la compu**, con el mismo código del Wio:
 
    ```bash
-   python3 tools/replay.py data/raw
+   python3 tools/replay.py data/raw            # reps reales vs contadas, por grabación
+   python3 tools/replay.py data/raw --sweep    # busca los umbrales que mejor cuentan
    ```
 
-   Muestra, por grabación, reps reales vs contadas y por qué falló cada una. Los umbrales se
-   prueban sin repetir ejercicios, por ejemplo `--set curl.target=100`. Cuando se encuentre el
-   valor que mejor cuenta, se cambia en `firmware/WioCoach/CoachCore.h` y se vuelve a flashear.
+   `--sweep` prueba `target` y `goodRest` de cada ejercicio, y `maxTorso` en la sentadilla. Puntúa con
+   |reps buenas − reps reales| más las reps que contaría en el descanso. Muestra el top 5 y qué
+   cambiar en `firmware/WioCoach/CoachCore.h` (`profile()`) y en `tools/panel.html` (`PROFILE`). Un
+   test exige que esos dos archivos digan lo mismo. **No edita nada solo.** Para no sobreajustar,
+   conviene buscar con p1 a p3 (`--sweep data/raw/*p[123]_*.csv`) y confirmar con p4
+   (`replay.py data/raw/*p4_*.csv --set ...`).
 
 2. **Separar una persona entera para test** (el F1 tiene que medir con alguien que el modelo
    nunca vio):
@@ -119,11 +125,42 @@ Todo queda en `GymCoachIA/data/raw/` (crudo) y `GymCoachIA/data/ei/` (para Edge 
    python3 tools/split_dataset.py data/ei --output data/split --test-people p4
    ```
 
-3. Subir `data/split/training` y `data/split/testing` a Edge Impulse (Data acquisition → Upload,
-   cada carpeta en su categoría), reentrenar con la misma ventana de 2 s a 10 Hz, anotar el F1
-   del test y comparar con el 0.90 del parcial.
+3. **Edge Impulse** (proyecto `gym-coach-ia`, ID 1137615). Solo se entrena con los datos nuevos:
 
-4. Exportar la librería Arduino y flashear de nuevo con `build.py wio --ei --no-servo --upload ...`.
+   1. Antes de borrar nada: Dashboard → **Versioning → Store version** con el nombre "mid demo". Eso
+      guarda el modelo y los datos del parcial para el informe.
+   2. Data acquisition → seleccionar todo → **Delete**: borra los datos viejos (grabados con
+      `coach_pc.py`, no a través del Wio).
+   3. Subir el split. El uploader ya está instalado y toma la etiqueta de lo que está antes del primer
+      punto del nombre (`curl.p1_der_...` → `curl`). La primera vez pide el login y el proyecto;
+      `--clean` permite elegirlo de nuevo.
+
+      ```bash
+      edge-impulse-uploader --category training data/split/training/*.csv
+      edge-impulse-uploader --category testing  data/split/testing/*.csv
+      ```
+
+      Si se queja del formato CSV, hay que configurar una vez el **CSV Wizard** del studio
+      (columna `timestamp` en ms y los 4 ejes `codo, rodilla, cadera, torso`).
+   4. **El impulse queda igual**: ventana de 2000 ms, frecuencia de 10 Hz, 4 ejes, 4 clases. Si se
+      cambia la ventana, la frecuencia o las clases, `EIAdapter.h` rechaza el modelo al compilar.
+      Se puede subir el stride o probar otro bloque de procesamiento, pero sin tocar esos cuatro.
+   5. Entrenar y, en **Model testing**, anotar el F1 de p4: es el número del informe. Comparar con el
+      0.90 del parcial, que no se medía con una persona nueva.
+   6. Opcional, para el modelo que se flashea: pasar las muestras de p4 a training (Data acquisition →
+      Move to training) y reentrenar. El F1 del informe sigue siendo el del punto 5.
+   7. Dashboard → **Make this project public** y anotar la URL pública (es un entregable):
+      `https://studio.edgeimpulse.com/public/1137615/latest`. Verificarla en una ventana privada.
+
+4. **Instalar el modelo y flashear:**
+
+   ```bash
+   python3 tools/install_ei.py ~/Downloads/ei-gym-coach-ia-arduino-*.zip
+   python3 tools/build.py wio --ei --no-servo --upload $(ls /dev/cu.usbmodem* | head -1)
+   ~/.venvs/gym-coach/bin/python tools/panel.py --chequeo   # firmware, cámara, fps, cuerpo, EI
+   ```
+
+   `--chequeo` muestra `ei=1137615/<versión>`: así se confirma que el Wio tiene el modelo nuevo.
 
 ## 5. El día de la demo
 
