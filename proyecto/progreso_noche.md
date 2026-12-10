@@ -1,0 +1,12 @@
+# Progreso de la noche (10 al 11 de dic)
+
+Plan: `proyecto/PLAN_FINAL.md`. Una línea por ítem: estado, último commit, qué falta.
+
+Línea base (19:41): `run_tests.py` en verde, 26 chequeos C++ y 11 tests Python.
+
+- A1 sesión guiada de grabación: PENDIENTE
+- A2 búsqueda de umbrales (replay --sweep): PENDIENTE
+- A3 chequeo previo y versión del firmware: PENDIENTE
+- A4 encuadre en el panel: PENDIENTE
+- A5 simular el modelo de EI en la Mac: PENDIENTE
+- A6 comandos de Edge Impulse en el protocolo: PENDIENTE
