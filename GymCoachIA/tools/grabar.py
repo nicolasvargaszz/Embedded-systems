@@ -246,9 +246,11 @@ def recorrer(connection, args, pendientes, voz, hechas) -> int:
             ratio = meta["valid_frames"] / meta["frames"] if meta["frames"] else 0
             print(f"  -> {meta['actual_fps']:.1f} fps, {100 * ratio:.0f}% cuadros validos, "
                   f"{len(meta['exported_files'])} segmentos, reps reales: {meta['real_reps']}")
-            if meta["exported_files"] and ratio >= MIN_VALID:
+            cortada = meta["stopped_because"] == "user_stop"
+            if meta["exported_files"] and ratio >= MIN_VALID and not cortada:
                 hechas.append(meta); break
-            print("  Grabacion floja: casi sin cuadros con las 4 articulaciones.")
+            print("  Cortada con Ctrl+C antes de tiempo." if cortada else
+                  "  Grabacion floja: casi sin cuadros con las 4 articulaciones.")
             answer = pedir("r para repetir (se descarta esta), Enter para quedarsela, q para salir: ")
             if answer == "r":
                 descartar(meta, args.output); continue
