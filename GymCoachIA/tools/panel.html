@@ -5,149 +5,328 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gym Coach IA</title>
 <style>
+  /* Light theme on purpose: it stays readable on a classroom projector. No web fonts, so the panel works offline. */
   :root {
-    --bg: #0f1216; --card: #171b21; --line: #262c35; --text: #eef1f4; --muted: #8a94a3;
-    --green: #2ee59d; --cyan: #38bdf8; --orange: #fb923c; --violet: #a78bfa; --red: #f87171; --yellow: #facc15;
+    color-scheme: light;
+    --paper: #efede6; --surface: #fbfaf6; --sunk: #e8e5dc;
+    --ink: #17191c; --ink-2: #5e6268; --rule: #dad6cb;
+    --good: #0aac23; --good-ink: #006c10; --bad: #dc3c3d; --bad-ink: #a8231f;
+    --warn-bg: #fff1cc; --warn-ink: #6b4a00;
+    /* angle series, fixed order (validated: adjacent CVD ΔE ≥ 11.8); always paired with a text label */
+    --s-elbow: #257de0; --s-knee: #f47230; --s-hip: #00b894; --s-torso: #f2a600;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid var(--line); }
-  h1 { margin: 0; font-size: 22px; letter-spacing: .06em; }
-  h1 span { color: var(--green); }
-  .pill { padding: 4px 12px; border-radius: 999px; font-size: 14px; background: #3a1f22; color: var(--red); }
-  .pill.ok { background: #12301f; color: var(--green); }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.45 var(--sans); }
+  .num { font-variant-numeric: tabular-nums; }
+
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 24px; background: var(--surface);
+           border-bottom: 1px solid var(--rule); }
+  .brand { font-size: 18px; font-weight: 700; letter-spacing: -.01em; margin: 0 8px 0 0; }
+  .brand small { font-weight: 500; color: var(--ink-2); margin-left: 6px; font-size: 13px; }
+  .status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+  .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
+  .status.ok i { background: var(--good); }
+  .status.ok { color: var(--ink); }
   .grow { flex: 1; }
-  .meta { color: var(--muted); font-variant-numeric: tabular-nums; }
-  button { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
-           padding: 6px 14px; font: inherit; cursor: pointer; }
-  button:hover { border-color: var(--muted); }
-  button.go { background: #12301f; border-color: #1f5c3a; color: var(--green); font-weight: 600; }
-  #banner { display: none; margin: 16px 24px 0; padding: 12px 16px; border-radius: 10px;
-            background: #3b2a0d; color: var(--yellow); font-size: 18px; }
-  main { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 16px; padding: 16px 24px 24px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; min-width: 0; }
-  .label { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }
-  .big { font-size: 56px; font-weight: 700; line-height: 1.1; margin: 6px 0 4px; }
-  .huge { font-size: 96px; font-weight: 800; line-height: 1; margin: 8px 0; font-variant-numeric: tabular-nums; color: var(--green); }
-  .sub { color: var(--muted); font-size: 18px; font-variant-numeric: tabular-nums; }
-  .bars { margin-top: 14px; display: grid; gap: 8px; }
-  .bar { display: grid; grid-template-columns: 110px 1fr 48px; align-items: center; gap: 10px; font-size: 15px; }
-  .track { height: 12px; background: #0b0e12; border-radius: 6px; overflow: hidden; }
-  .fill { height: 100%; width: 0; background: var(--cyan); border-radius: 6px; transition: width .2s; }
-  .bar.top .fill { background: var(--green); }
-  .bar span:last-child { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
-  #last { font-size: 40px; font-weight: 700; margin: 10px 0 4px; }
-  #last.good { color: var(--green); } #last.bad { color: var(--red); }
-  .wide { grid-column: 1 / -1; }
-  .chart-head { display: flex; flex-wrap: wrap; gap: 18px; align-items: baseline; margin-bottom: 8px; }
-  .key { font-size: 15px; font-variant-numeric: tabular-nums; }
-  .key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
-  canvas { width: 100%; height: 260px; display: block; }
-  table { width: 100%; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
-  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); }
-  th { color: var(--muted); font-weight: 500; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
-  .log { max-height: 280px; overflow-y: auto; }
-  .hint { margin-top: 14px; padding: 10px 12px; border-radius: 8px; background: #10263a; color: var(--cyan); font-size: 15px; }
-  .ok-t { color: var(--green); } .bad-t { color: var(--red); }
-  .empty { color: var(--muted); padding: 14px 0; }
-  .two { grid-column: span 2; }
-  #framing { display: none; grid-template-columns: auto 1fr; gap: 24px; align-items: start; }
-  #framing.on { display: grid; }
-  #camview { width: 480px; height: 480px; background: #0b0e12; border-radius: 10px; }
-  #checks { list-style: none; padding: 0; margin: 10px 0 0; font-size: 20px; line-height: 1.8; }
-  #checks .ok-t::before { content: "✓ "; } #checks .bad-t::before { content: "✗ "; }
-  button.live { background: #10263a; border-color: #1d4f73; color: var(--cyan); }
-  @media (max-width: 900px) {
-    main { grid-template-columns: 1fr; padding: 16px; }
-    .two { grid-column: auto; }
+  .meta { color: var(--ink-2); font-size: 13px; min-width: 52px; text-align: right; }
+
+  button { font: 500 14px var(--sans); color: var(--ink); background: transparent; border: 1px solid var(--rule);
+           border-radius: 4px; padding: 7px 14px; cursor: pointer; min-width: 64px; }
+  button:hover { background: var(--sunk); }
+  button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  button:disabled, button[aria-busy="true"] { opacity: .4; cursor: not-allowed; }
+  button.primary { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+  button.primary:hover { background: #33363b; }
+  button.on { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+  .sep { width: 1px; height: 24px; background: var(--rule); margin: 0 4px; }
+  #toast { font-size: 13px; color: var(--bad-ink); }
+
+  .banner { display: none; align-items: center; gap: 10px; margin: 16px 24px 0; padding: 12px 16px;
+            border-radius: 8px; background: var(--warn-bg); color: var(--warn-ink); font-size: 17px; font-weight: 500; }
+  .banner::before { content: "!"; display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none;
+                    border-radius: 50%; background: var(--warn-ink); color: var(--warn-bg); font-weight: 700; font-size: 14px; }
+  .banner.show { display: flex; }
+
+  main { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; padding: 16px 24px 24px; }
+  .card { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 18px 20px; min-width: 0; }
+  .label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); margin: 0; }
+  .head { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
+  .head .note { font-size: 13px; color: var(--ink-2); }
+
+  .c-set { grid-column: span 4; display: flex; flex-direction: column; }
+  .c-rom { grid-column: span 8; }
+  .c-angles { grid-column: span 8; }
+  .c-side { grid-column: span 4; display: grid; gap: 16px; align-content: start; }
+  .c-side .card { padding: 16px 20px; }
+  .c-summary { grid-column: span 5; }
+  .c-log { grid-column: span 7; }
+  .c-frame { grid-column: 1 / -1; display: none; grid-template-columns: auto 1fr; gap: 28px; align-items: start; }
+  .c-frame.on { display: grid; }
+
+  .exercise { font-size: 34px; font-weight: 700; letter-spacing: -.02em; margin: 6px 0 0; }
+  .count { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 12px; }
+  .count b { font-size: 104px; line-height: .95; font-weight: 800; letter-spacing: -.04em; }
+  .count span { font-size: 26px; color: var(--ink-2); font-weight: 600; }
+  .goalbar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; height: 12px; }
+  .goalbar i { background: var(--sunk); border-radius: 2px; }
+  .goalbar i.done { background: var(--good); }
+  .sub { color: var(--ink-2); margin-top: 10px; }
+  .sub b { color: var(--ink); font-weight: 600; }
+  .hint { margin: auto 0 0; padding-top: 14px; border-top: 1px solid var(--rule); color: var(--ink); font-size: 14px; }
+  .hint:empty { display: none; }
+
+  .chart { position: relative; }
+  canvas { display: block; width: 100%; }
+  #rom { height: 300px; }
+  #chart { height: 260px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 14px; height: 3px; border-radius: 2px; }
+  .legend i.dash { height: 0; border-top: 2px dashed var(--ink); background: none; }
+  .legend i.dash.red { border-color: var(--bad); }
+  .legend i.box { width: 10px; height: 10px; }
+  .tip { position: absolute; pointer-events: none; display: none; background: var(--ink); color: var(--surface);
+         padding: 8px 10px; border-radius: 4px; font-size: 13px; line-height: 1.5; white-space: nowrap; z-index: 2; }
+  .table-toggle { margin-left: auto; font-size: 13px; padding: 3px 10px; min-width: 0; }
+
+  .probs { display: grid; gap: 8px; margin-top: 10px; }
+  .prob { display: grid; grid-template-columns: 104px 1fr 40px; gap: 10px; align-items: center; font-size: 14px; }
+  .prob .track { height: 8px; background: var(--sunk); border-radius: 4px; overflow: hidden; }
+  .prob .fill { height: 100%; width: 0; background: #a9a59b; border-radius: 4px; transition: width .2s; }
+  .prob.top { font-weight: 600; }
+  .prob.top .fill { background: var(--ink); }
+  .prob span:last-child { text-align: right; color: var(--ink-2); }
+
+  .verdict { display: flex; align-items: center; gap: 10px; font-size: 26px; font-weight: 700; margin: 8px 0 2px; }
+  .verdict::before { content: "–"; display: inline-grid; place-items: center; width: 30px; height: 30px; flex: none;
+                     border-radius: 50%; background: var(--sunk); color: var(--ink-2); font-size: 17px; }
+  .verdict.good::before { content: "✓"; background: var(--good); color: #fff; }
+  .verdict.bad::before { content: "✗"; background: var(--bad); color: #fff; }
+  .verdict.good { color: var(--good-ink); } .verdict.bad { color: var(--bad-ink); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 7px 8px; }
+  th { color: var(--ink-2); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
+       border-bottom: 1px solid var(--rule); }
+  tbody tr:nth-child(even) { background: #f4f2ec; }
+  td.ok { color: var(--good-ink); } td.no { color: var(--bad-ink); }
+  td.ok::before { content: "✓ "; } td.no::before { content: "✗ "; }
+  .log { max-height: 260px; overflow-y: auto; }
+  .empty { color: var(--ink-2); padding: 14px 0 4px; }
+
+  #camview { width: 480px; height: 480px; background: var(--ink); border-radius: 8px; }
+  #checks { list-style: none; padding: 0; margin: 12px 0 16px; font-size: 19px; line-height: 1.9; }
+  #checks li::before { display: inline-block; width: 1.4em; font-weight: 700; }
+  #checks .ok::before { content: "✓"; color: var(--good-ink); }
+  #checks .no::before { content: "✗"; color: var(--bad-ink); }
+  .station { margin: 0; padding: 12px 14px; border-left: 3px solid var(--ink); background: var(--sunk); font-size: 15px; }
+
+  /* Projector mode: one screen that reads from the back of the room. */
+  #stage { display: none; position: fixed; inset: 0; z-index: 10; background: var(--paper);
+           grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: auto 1fr;
+           gap: 3vh 3vw; padding: 4vh 4vw; }
+  body.projector #stage { display: grid; }
+  body.projector { overflow: hidden; }
+  .st-top { grid-column: 1 / -1; display: flex; align-items: center; gap: 2vw; }
+  .st-top .status { font-size: 1.6vh; }
+  .st-top .exit { margin-left: auto; color: var(--ink-2); font-size: 1.6vh; }
+  #stage .banner { margin: 0; font-size: 2.4vh; flex: 1; }
+  .st-left { display: flex; flex-direction: column; min-height: 0; }
+  #s-exercise { font-size: 6vh; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+  #s-state { font-size: 2.4vh; color: var(--ink-2); margin-top: 1vh; }
+  .st-count { display: flex; align-items: baseline; gap: 1.5vw; margin: 2vh 0; }
+  #s-count { font-size: 30vh; line-height: .85; font-weight: 800; letter-spacing: -.05em; }
+  .st-count span { font-size: 6vh; color: var(--ink-2); font-weight: 600; }
+  #s-goalbar { height: 2.2vh; gap: .4vh; }
+  #s-last { font-size: 5vh; margin-top: auto; }
+  #s-last::before { width: 6vh; height: 6vh; font-size: 3.6vh; }
+  #s-lastinfo { font-size: 2.4vh; color: var(--ink-2); margin-top: .5vh; }
+  .st-right { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 2.5vh 2vw;
+              display: flex; flex-direction: column; min-height: 0; }
+  .st-right .label { font-size: 1.8vh; }
+  /* the canvas sits absolutely in a flex box: sizing it to its own box would otherwise grow it every frame */
+  .st-chart { flex: 1; position: relative; margin-top: 1.5vh; }
+  #s-rom { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  @media (max-width: 1100px) {
+    .c-set, .c-rom, .c-angles, .c-side, .c-summary, .c-log { grid-column: 1 / -1; }
     header { flex-wrap: wrap; padding: 12px 16px; }
-    .huge { font-size: 72px; } .big { font-size: 42px; }
+    main { padding: 16px; }
+    .c-frame.on { grid-template-columns: 1fr; }
+    #camview { width: 100%; height: auto; aspect-ratio: 1; }
   }
 </style>
 </head>
 <body>
 <header>
-  <h1>GYM COACH <span>IA</span></h1>
-  <span id="status" class="pill">Connecting…</span>
+  <h1 class="brand">Gym Coach IA<small>live panel</small></h1>
+  <span id="status" class="status"><i></i><span>Connecting…</span></span>
+  <span id="toast" role="status"></span>
   <span class="grow"></span>
-  <span class="meta" id="fps">— fps</span>
-  <span class="meta" id="clock">00:00</span>
-  <button id="start" class="go" title="Same as pressing the stick on AUTO (EI)">Start set</button>
+  <span class="meta num" id="fps" title="Pose frames per second from the Wio">— fps</span>
+  <span class="meta num" id="clock" title="Time since the first rep">00:00</span>
+  <span class="sep"></span>
+  <button id="start" class="primary" title="Same as pressing the stick on AUTO (EI)">Start set</button>
   <button id="end" title="Same as pressing the stick during a set">End set</button>
-  <button id="reset" title="Clear this page and start a new CSV">New session</button>
   <button id="frame" title="Show the camera image for 60 s to set up the station (slows the Wio meanwhile)">Framing</button>
+  <button id="proj" title="Full-screen view for the projector (P)">Projector</button>
+  <button id="reset" title="Clear this page and start a new CSV">New session</button>
 </header>
-<div id="banner"></div>
+<div class="banner" id="banner"></div>
+
 <main>
-  <section class="card wide" id="framing">
+  <section class="card c-frame" id="framing">
     <canvas id="camview" width="480" height="480"></canvas>
     <div>
-      <div class="label">Station check · camera view (turns off by itself)</div>
+      <p class="label">Station check · camera view, turns off by itself</p>
       <ul id="checks"><li>Waiting for the first image…</li></ul>
-      <div class="hint">Lens 3.0 m from the feet and 1.0 m high, level. Right side to the camera.
-        Head and feet must stay inside the image at the bottom of a squat too.</div>
+      <p class="station">Lens 3.0 m from the feet and 1.0 m high, level. Right side to the camera.
+        Head and feet must stay inside the image at the bottom of a squat too.</p>
     </div>
   </section>
-  <section class="card">
-    <div class="label">Detected exercise · Edge Impulse on the Wio</div>
-    <div class="big" id="exercise">—</div>
-    <div class="bars" id="bars"></div>
+
+  <section class="card c-set">
+    <p class="label">Current set</p>
+    <div class="exercise" id="exercise">—</div>
+    <div class="count num"><b id="valid">0</b><span>/ <span id="goal">10</span> valid</span></div>
+    <div class="goalbar" id="goalbar"></div>
+    <div class="sub num"><b id="errors">0</b> with errors · technique <b id="tech">—</b></div>
+    <p class="hint" id="hint"></p>
   </section>
-  <section class="card">
-    <div class="label">Valid reps</div>
-    <div class="huge" id="valid">0</div>
-    <div class="sub"><span id="errors">0</span> with errors · technique <span id="tech">—</span></div>
-    <div class="hint" id="hint">Reps count once a set starts: on the Wio pick <b>AUTO (EI)</b>, press the stick and hold the start position.</div>
-  </section>
-  <section class="card">
-    <div class="label">Last rep</div>
-    <div id="last">—</div>
-    <div class="sub" id="lastinfo">Waiting for the first rep</div>
-  </section>
-  <section class="card wide">
-    <div class="chart-head">
-      <div class="label">Joint angles · last 20 s</div>
-      <span class="key"><i style="background:var(--cyan)"></i>Elbow <b id="v0">—</b></span>
-      <span class="key"><i style="background:var(--orange)"></i>Knee <b id="v1">—</b></span>
-      <span class="key"><i style="background:var(--violet)"></i>Hip <b id="v2">—</b></span>
-      <span class="key"><i style="background:var(--muted)"></i>Torso <b id="v3">—</b></span>
-      <span class="key" id="targetkey"></span>
+
+  <section class="card c-rom">
+    <div class="head">
+      <p class="label">Range of motion · one bar per rep of this set</p>
+      <div class="legend" id="romlegend">
+        <span><i class="box" style="background:var(--good)"></i>✓ valid</span>
+        <span><i class="box" style="background:var(--bad)"></i>✗ with error</span>
+        <span><i class="dash"></i>target</span>
+      </div>
+      <button class="table-toggle" id="romtable-btn" aria-pressed="false">Table</button>
     </div>
-    <canvas id="chart"></canvas>
+    <div class="chart">
+      <canvas id="rom"></canvas>
+      <div class="tip" id="romtip"></div>
+    </div>
+    <div id="romtable" hidden>
+      <table><thead><tr><th>Rep</th><th>Result</th><th>Deepest angle</th><th>Target</th><th>Duration</th></tr></thead>
+        <tbody id="romrows"></tbody></table>
+    </div>
   </section>
-  <section class="card">
-    <div class="label">Session summary</div>
+
+  <section class="card c-angles">
+    <div class="head">
+      <p class="label">Joint angles · last 20 s</p>
+      <div class="legend num">
+        <span><i style="background:var(--s-elbow)"></i>Elbow <b id="v0">—</b></span>
+        <span><i style="background:var(--s-knee)"></i>Knee <b id="v1">—</b></span>
+        <span><i style="background:var(--s-hip)"></i>Hip <b id="v2">—</b></span>
+        <span><i style="background:var(--s-torso)"></i>Torso <b id="v3">—</b></span>
+        <span id="targetkey"></span>
+      </div>
+    </div>
+    <div class="chart">
+      <canvas id="chart"></canvas>
+      <div class="tip" id="charttip"></div>
+    </div>
+  </section>
+
+  <div class="c-side">
+    <section class="card">
+      <p class="label">Last rep</p>
+      <div class="verdict" id="last">No reps yet</div>
+      <div class="sub num" id="lastinfo">Waiting for the first rep</div>
+    </section>
+    <section class="card">
+      <p class="label">Detected exercise · Edge Impulse on the Wio</p>
+      <div class="probs" id="bars"></div>
+    </section>
+  </div>
+
+  <section class="card c-summary">
+    <p class="label">Session summary</p>
     <table><thead><tr><th>Exercise</th><th>Valid</th><th>Errors</th><th>Technique</th><th>Avg time</th></tr></thead>
       <tbody id="summary"></tbody></table>
     <div class="empty" id="summaryempty">No reps yet</div>
   </section>
-  <section class="card two">
-    <div class="label">Rep log</div>
-    <div class="log"><table><thead><tr><th>Time</th><th>Exercise</th><th>Result</th><th>Duration</th></tr></thead>
+
+  <section class="card c-log">
+    <p class="label">Rep log</p>
+    <div class="log"><table><thead><tr><th>Time</th><th>Exercise</th><th>Result</th><th>Deepest</th><th>Duration</th></tr></thead>
       <tbody id="log"></tbody></table></div>
     <div class="empty" id="logempty">Each rep the Wio counts shows up here</div>
   </section>
 </main>
+
+<section id="stage" aria-label="Projector view">
+  <div class="st-top">
+    <span id="s-status" class="status"><i></i><span>Connecting…</span></span>
+    <div class="banner" id="s-banner"></div>
+    <span class="exit">P or Esc to exit</span>
+  </div>
+  <div class="st-left">
+    <div id="s-exercise">—</div>
+    <div id="s-state"></div>
+    <div class="st-count num"><b id="s-count">0</b><span>/ <span id="s-goal">10</span></span></div>
+    <div class="goalbar" id="s-goalbar"></div>
+    <div class="verdict" id="s-last">Waiting for the first rep</div>
+    <div id="s-lastinfo" class="num"></div>
+  </div>
+  <div class="st-right">
+    <p class="label">Range of motion · this set</p>
+    <div class="st-chart"><canvas id="s-rom"></canvas></div>
+  </div>
+</section>
+
 <script>
 const NAMES = { curl: "Bicep curl", sentadilla: "Squat", extension: "Leg extension", descanso: "Rest", "?": "—" };
 const ORDER = ["curl", "sentadilla", "extension", "descanso"];
 const FAULTS = [[8, "Chest up"], [1, "Incomplete range"], [2, "Did not return to start"], [4, "Too fast"]];
+const SHORT = [[8, "chest"], [1, "range"], [2, "return"], [4, "fast"]];
 // Same thresholds as the Wio (CoachCore.h profile): which angle counts and where the rep must reach.
 // maxTorso: chest lean limit (degrees from vertical) that fails a squat with "Chest up".
-const PROFILE = { curl: { angle: 0, start: 120, target: 90 }, sentadilla: { angle: 1, start: 145, target: 135, maxTorso: 45 },
-                  extension: { angle: 1, start: 130, target: 135 } };
-const COLORS = ["#38bdf8", "#fb923c", "#a78bfa", "#8a94a3"];
-const WINDOW = 20;
+// dir: -1 when the counted angle closes during the rep (its deepest point is the minimum), +1 when it opens.
+const PROFILE = { curl: { angle: 0, start: 120, target: 90, dir: -1 }, sentadilla: { angle: 1, start: 145, target: 135, maxTorso: 45, dir: -1 },
+                  extension: { angle: 1, start: 130, target: 135, dir: 1 } };
+const css = getComputedStyle(document.documentElement);
+const V = n => css.getPropertyValue("--" + n).trim();
+const COLORS = ["s-elbow", "s-knee", "s-hip", "s-torso"].map(V);
+const ANGLE_NAMES = ["Elbow", "Knee", "Hip", "Torso"];
+const WINDOW = 20, SET_BARS = 15;
+const FONT = '"SF Pro Text", -apple-system, "Helvetica Neue", Arial, sans-serif';
 
 const $ = id => document.getElementById(id);
 let frames = [], reps = [], exercise = "", firstRep = null, lastFull = Date.now(), wio = {};
+let setFrom = null, setKey = "", modeSeen = false, chartHover = null, romHover = null, connected = false;
 
 $("bars").innerHTML = ORDER.map(k =>
-  `<div class="bar" id="b-${k}"><span>${NAMES[k]}</span><div class="track"><div class="fill"></div></div><span>—</span></div>`).join("");
+  `<div class="prob" id="b-${k}"><span>${NAMES[k]}</span><div class="track"><div class="fill"></div></div><span class="num">—</span></div>`).join("");
 
 function faultText(f) { return FAULTS.filter(([bit]) => f & bit).map(([, t]) => t).join(", ") || "Error"; }
+function faultShort(f) { return SHORT.filter(([bit]) => f & bit).map(([, t]) => t).join(" · ") || "error"; }
 function secs(ms) { return (ms / 1000).toFixed(1) + " s"; }
+function deg(v) { return v == null ? "—" : Math.round(v) + "°"; }
+// The deepest point of a rep: lowest angle when the joint closes (curl, squat), highest when it opens.
+function farAngle(r) { const p = PROFILE[r.exercise]; if (!p) return null; return p.dir < 0 ? r.min : r.max; }
+
+// Reps of the current set. The Wio counts one exercise per set; a set starts when its state turns
+// "running". After a page reload the start is unknown, so the trailing run of the same exercise is used.
+function setReps() {
+  if (setFrom != null) return reps.slice(setFrom);
+  const out = [];
+  for (let i = reps.length - 1; i >= 0 && (!out.length || reps[i].exercise === out[0].exercise); i--) out.unshift(reps[i]);
+  return out;
+}
+
+function onMode(e) {
+  const key = e.state === "running" ? "run:" + e.exercise : "";
+  // a new set (or the Wio switched exercise mid-set); the first report after (re)loading the page is not one
+  if (key && key !== setKey && modeSeen) setFrom = reps.length;
+  setKey = key; modeSeen = true;
+  wio = e;
+}
 
 function showProbs(probs) {
   const top = Object.keys(probs).reduce((a, b) => probs[a] >= probs[b] ? a : b);
@@ -162,31 +341,48 @@ function showProbs(probs) {
 
 function showExercise(label) {
   exercise = label;
-  $("exercise").textContent = NAMES[label] || "—";
   const p = PROFILE[label];
-  $("targetkey").innerHTML = p ? `<i style="background:var(--green)"></i>Target ${p.target}° · start ${p.start}°` +
-    (p.maxTorso ? ` · <i style="background:var(--red)"></i>Chest lean limit ${p.maxTorso}°` : "") : "";
+  $("targetkey").innerHTML = p ? `<i class="dash"></i>Target ${p.target}° · start ${p.start}°` +
+    (p.maxTorso ? ` &nbsp;<i class="dash red"></i>Chest lean limit ${p.maxTorso}°` : "") : "";
+}
+
+function goalBar(el, good, goal) {
+  const n = Math.max(1, Math.min(goal || 10, 30));
+  if (el.childElementCount !== n) el.innerHTML = "<i></i>".repeat(n);
+  [...el.children].forEach((c, i) => c.classList.toggle("done", i < good));
 }
 
 function render() {
-  const good = reps.filter(r => r.valid), bad = reps.length - good.length;
-  $("valid").textContent = good.length;
+  const set = setReps(), good = set.filter(r => r.valid), bad = set.length - good.length;
+  const shown = (wio.state === "running" && wio.exercise) ? wio.exercise : set.length ? set[0].exercise : exercise;
+  const goal = wio.goal || 10;
+  $("exercise").textContent = NAMES[shown] || "—";
+  $("valid").textContent = good.length; $("goal").textContent = goal;
   $("errors").textContent = bad;
-  $("tech").textContent = reps.length ? Math.round(100 * good.length / reps.length) + "%" : "—";
+  $("tech").textContent = set.length ? Math.round(100 * good.length / set.length) + "%" : "—";
+  goalBar($("goalbar"), good.length, goal);
   $("hint").innerHTML = wioHint();
-  $("hint").style.display = $("hint").innerHTML ? "" : "none";
+
   const last = reps[reps.length - 1];
-  if (last) {
-    $("last").textContent = last.valid ? "Good rep" : faultText(last.faults);
-    $("last").className = last.valid ? "good" : "bad";
-    // squats also show the chest lean the Wio judged (sustained over two frames)
-    const lean = last.exercise === "sentadilla" && last.torso != null ? ` · chest lean ${Math.round(last.torso)}°` : "";
-    $("lastinfo").textContent = `${NAMES[last.exercise] || "—"} · ${secs(last.ms)}${lean} · ${last.t}`;
-  } else {
-    $("last").textContent = "—"; $("last").className = ""; $("lastinfo").textContent = "Waiting for the first rep";
+  for (const [v, info] of [["last", "lastinfo"], ["s-last", "s-lastinfo"]]) {
+    if (last) {
+      $(v).textContent = last.valid ? "Good rep" : faultText(last.faults);
+      $(v).className = "verdict " + (last.valid ? "good" : "bad");
+      // squats also show the chest lean the Wio judged (sustained over two frames)
+      const lean = last.exercise === "sentadilla" && last.torso != null ? ` · chest lean ${Math.round(last.torso)}°` : "";
+      $(info).textContent = `${NAMES[last.exercise] || "—"} · deepest ${deg(farAngle(last))} · ${secs(last.ms)}${lean} · ${last.t}`;
+    } else {
+      $(v).textContent = v === "last" ? "No reps yet" : "Waiting for the first rep"; $(v).className = "verdict";
+      $(info).textContent = v === "last" ? "Waiting for the first rep" : "";
+    }
   }
+  $("s-exercise").textContent = NAMES[shown] || "Ready";
+  $("s-state").innerHTML = wioHint();
+  $("s-count").textContent = good.length; $("s-goal").textContent = goal;
+  goalBar($("s-goalbar"), good.length, goal);
+
   $("log").innerHTML = reps.slice().reverse().map(r => `<tr><td>${r.t}</td><td>${NAMES[r.exercise] || "—"}</td>` +
-    `<td class="${r.valid ? "ok-t" : "bad-t"}">${r.valid ? "Valid" : faultText(r.faults)}</td><td>${secs(r.ms)}</td></tr>`).join("");
+    `<td class="${r.valid ? "ok" : "no"}">${r.valid ? "Valid" : faultText(r.faults)}</td><td>${deg(farAngle(r))}</td><td>${secs(r.ms)}</td></tr>`).join("");
   $("logempty").style.display = reps.length ? "none" : "";
   const by = {};
   for (const r of reps) (by[r.exercise] ??= []).push(r);
@@ -197,50 +393,132 @@ function render() {
       `<td>${Math.round(100 * ok.length / rs.length)}%</td><td>${avg}</td></tr>`;
   }).join("");
   $("summaryempty").style.display = reps.length ? "none" : "";
+  $("romrows").innerHTML = set.map((r, i) => { const p = PROFILE[r.exercise];
+    return `<tr><td>${i + 1}</td><td class="${r.valid ? "ok" : "no"}">${r.valid ? "Valid" : faultText(r.faults)}</td>` +
+      `<td>${deg(farAngle(r))}</td><td>${p ? p.target + "°" : "—"}</td><td>${secs(r.ms)}</td></tr>`; }).join("") ||
+    `<tr><td colspan="5" class="empty">No reps in this set yet</td></tr>`;
+}
+
+// Size a canvas to its CSS box at the screen's pixel density.
+function fit(c) {
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  return [g, w, h];
+}
+
+function hline(g, x0, x1, y, color, dash, width = 1.5) {
+  g.save(); g.strokeStyle = color; g.lineWidth = width; g.setLineDash(dash ? [6, 5] : []);
+  g.beginPath(); g.moveTo(x0, Math.round(y) + .5); g.lineTo(x1, Math.round(y) + .5); g.stroke(); g.restore();
+}
+
+function roundBar(g, x, y0, y1, w, r) {  // rounded only at the data end (y1), flat on the start line (y0)
+  const up = y1 < y0, h = Math.abs(y1 - y0); r = Math.min(r, h, w / 2);
+  g.beginPath();
+  if (up) { g.moveTo(x, y0); g.lineTo(x, y1 + r); g.arcTo(x, y1, x + r, y1, r); g.lineTo(x + w - r, y1); g.arcTo(x + w, y1, x + w, y1 + r, r); g.lineTo(x + w, y0); }
+  else { g.moveTo(x, y0); g.lineTo(x, y1 - r); g.arcTo(x, y1, x + r, y1, r); g.lineTo(x + w - r, y1); g.arcTo(x + w, y1, x + w, y1 - r, r); g.lineTo(x + w, y0); }
+  g.closePath(); g.fill();
+}
+
+// One bar per rep: from the start angle to the deepest angle the Wio measured, against the target line.
+// Bars hang down when the joint closes (curl, squat) and rise when it opens (leg extension).
+function drawRom(c, big) {
+  const [g, w, h] = fit(c);
+  const set = setReps().slice(-SET_BARS);
+  const ex = set.length ? set[set.length - 1].exercise : (wio.state === "running" ? wio.exercise : exercise);
+  const p = PROFILE[ex];
+  const fs = big ? Math.max(14, Math.round(h / 26)) : 12;
+  g.font = `${fs}px ${FONT}`; g.textBaseline = "middle";
+  if (!p) {
+    g.fillStyle = V("ink-2"); g.textAlign = "center";
+    g.fillText(set.length ? "No range data for this exercise" : "Start a set: each rep becomes a bar here, measured against the target.", w / 2, h / 2);
+    c._bars = []; return;
+  }
+  const far = set.map(farAngle).filter(v => v != null);
+  let lo = Math.min(p.start, p.target, ...far), hi = Math.max(p.start, p.target, ...far);
+  const pad = Math.max(8, (hi - lo) * 0.15); lo = Math.max(0, lo - pad); hi = Math.min(180, hi + pad);
+  g.font = `600 ${fs}px ${FONT}`;
+  const left = Math.max(g.measureText(`target ${p.target}°`).width, g.measureText(`start ${p.start}°`).width) + 16;
+  const right = w - 8, top = fs * 2.2, bottom = h - fs * 3.6;
+  g.font = `${fs}px ${FONT}`;
+  const Y = a => bottom - (a - lo) / (hi - lo) * (bottom - top);
+
+  // the side of the target that counts as "deep enough"
+  g.fillStyle = "rgba(10,172,35,0.07)";
+  if (p.dir < 0) g.fillRect(left, Y(p.target), right - left, bottom - Y(p.target)); else g.fillRect(left, top, right - left, Y(p.target) - top);
+  hline(g, left, right, Y(p.start), V("ink-2"), true, 1);
+  hline(g, left, right, Y(p.target), V("ink"), true, 2);
+  g.textAlign = "right"; g.fillStyle = V("ink-2"); g.fillText(`start ${p.start}°`, left - 8, Y(p.start));
+  g.fillStyle = V("ink"); g.font = `600 ${fs}px ${FONT}`; g.fillText(`target ${p.target}°`, left - 8, Y(p.target));
+  g.font = `${fs}px ${FONT}`;
+
+  const slots = Math.max(set.length, big ? 8 : 10), slot = (right - left) / slots;
+  const bw = Math.min(slot * 0.56, big ? 90 : 48);
+  c._bars = [];
+  if (!set.length) {
+    g.textAlign = "center"; g.fillStyle = V("ink-2");
+    g.fillText("Each rep of this set becomes a bar, measured against the target.", (left + right) / 2, (top + bottom) / 2 + (p.dir < 0 ? -fs * 2 : fs * 2));
+  }
+  set.forEach((r, i) => {
+    const x = left + slot * i + (slot - bw) / 2, a = farAngle(r), col = r.valid ? V("good") : V("bad");
+    const hover = romHover === i && !big;
+    g.fillStyle = col; g.globalAlpha = romHover != null && !hover && !big ? 0.45 : 1;
+    if (a != null) roundBar(g, x, Y(p.start), Y(a), bw, 4);
+    else { g.strokeStyle = col; g.lineWidth = 2; g.strokeRect(x, Y(p.start) - 3, bw, 6); }
+    g.globalAlpha = 1;
+    // value at the bar's end, verdict and duration under the axis (text stays in text inks)
+    g.textAlign = "center"; g.fillStyle = V("ink"); g.font = `600 ${fs}px ${FONT}`;
+    if (a != null) g.fillText(deg(a), x + bw / 2, Y(a) + (Y(a) > Y(p.start) ? fs : -fs));
+    const under = (text, y, color) => {  // shrink a label until it fits its slot, so neighbours never touch
+      let size = fs; g.font = `${size}px ${FONT}`;
+      while (size > 9 && g.measureText(text).width > slot - 8) g.font = `${--size}px ${FONT}`;
+      g.fillStyle = color; g.fillText(text, x + bw / 2, y);
+    };
+    under(`${r.valid ? "✓" : "✗"} ${i + 1 + Math.max(0, setReps().length - SET_BARS)}`, bottom + fs * 1.1, r.valid ? V("good-ink") : V("bad-ink"));
+    under(r.valid ? secs(r.ms) : faultShort(r.faults), bottom + fs * 2.5, V("ink-2"));
+    g.font = `${fs}px ${FONT}`;
+    c._bars.push([x - (slot - bw) / 2, x + bw + (slot - bw) / 2, r, i, i + 1 + Math.max(0, setReps().length - SET_BARS)]);
+  });
 }
 
 function draw() {
-  const c = $("chart"), dpr = window.devicePixelRatio || 1;
-  const w = c.clientWidth, h = c.clientHeight;
-  if (c.width !== w * dpr || c.height !== h * dpr) { c.width = w * dpr; c.height = h * dpr; }
-  const g = c.getContext("2d");
-  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-  const left = 40, right = w - 8, top = 8, bottom = h - 22;
+  const c = $("chart"), [g, w, h] = fit(c);
+  const left = 40, right = w - 92, top = 10, bottom = h - 24;
   const now = Date.now() / 1000;
   const X = t => right - (now - t) / WINDOW * (right - left), Y = a => bottom - a / 180 * (bottom - top);
-  g.font = "12px -apple-system, sans-serif"; g.fillStyle = "#8a94a3"; g.strokeStyle = "#262c35"; g.lineWidth = 1;
+  g.font = `12px ${FONT}`; g.textBaseline = "middle";
   for (let a = 0; a <= 180; a += 45) {
-    g.beginPath(); g.moveTo(left, Y(a)); g.lineTo(right, Y(a)); g.stroke();
-    g.fillText(a + "°", 4, Y(a) + 4);
+    hline(g, left, right, Y(a), "#e4e0d6", false, 1);
+    g.fillStyle = V("ink-2"); g.textAlign = "right"; g.fillText(a + "°", left - 8, Y(a));
   }
-  for (let s = 0; s <= WINDOW; s += 5) g.fillText(s ? `-${s}s` : "now", X(now - s) - 12, h - 4);
+  g.textAlign = "center";
+  for (let s = 0; s <= WINDOW; s += 5) g.fillText(s ? `−${s} s` : "now", X(now - s), h - 8);
   const p = PROFILE[exercise];
   if (p) {
-    g.setLineDash([6, 6]); g.lineWidth = 2;
-    g.strokeStyle = "#2ee59d"; g.beginPath(); g.moveTo(left, Y(p.target)); g.lineTo(right, Y(p.target)); g.stroke();
-    g.strokeStyle = "#4b5563"; g.beginPath(); g.moveTo(left, Y(p.start)); g.lineTo(right, Y(p.start)); g.stroke();
+    hline(g, left, right, Y(p.target), V("ink"), true, 2);
+    hline(g, left, right, Y(p.start), V("ink-2"), true, 1);
     if (p.maxTorso) {
-      g.strokeStyle = "#f87171"; g.beginPath(); g.moveTo(left, Y(p.maxTorso)); g.lineTo(right, Y(p.maxTorso)); g.stroke();
-      g.fillStyle = "#f87171"; g.fillText(`chest lean limit ${p.maxTorso}°`, left + 6, Y(p.maxTorso) - 6);
+      hline(g, left, right, Y(p.maxTorso), V("bad"), true, 2);
+      g.fillStyle = V("bad-ink"); g.textAlign = "left"; g.fillText(`chest lean limit ${p.maxTorso}°`, left + 6, Y(p.maxTorso) - 10);
     }
-    g.setLineDash([]);
   }
   frames = frames.filter(f => now - f.t <= WINDOW + 1);
+  const ends = [];
   for (let i = 3; i >= 0; i--) {
     const main = p && (p.angle === i || (i === 3 && p.maxTorso));  // in a squat the torso lean matters too
-    g.strokeStyle = COLORS[i]; g.lineWidth = main ? 4 : 2; g.globalAlpha = p && !main ? 0.45 : 1;
-    g.beginPath(); let pen = false, prev = null;
+    g.strokeStyle = COLORS[i]; g.lineWidth = main ? 3 : 2; g.globalAlpha = p && !main ? 0.35 : 1;
+    g.lineJoin = "round"; g.beginPath(); let pen = false, prev = null, lastA = null;
     for (const f of frames) {
       const a = f.a[i];
       if (a == null || (prev && f.t - prev > 1.5)) { pen = false; if (a == null) continue; }
       if (pen) g.lineTo(X(f.t), Y(a)); else { g.moveTo(X(f.t), Y(a)); pen = true; }
-      prev = f.t;
+      prev = f.t; lastA = a;
     }
-    g.stroke();
+    g.stroke(); g.globalAlpha = 1;
+    if (lastA != null && prev && now - prev < 2) ends.push({ i, y: Y(lastA), a: lastA, main });
   }
-  g.globalAlpha = 1;
   if (p && p.maxTorso) {  // torso drawn red wherever it leans past the limit
-    g.strokeStyle = "#f87171"; g.lineWidth = 5;
+    g.strokeStyle = V("bad"); g.lineWidth = 4;
     for (let j = 1; j < frames.length; j++) {
       const a = frames[j - 1], b = frames[j];
       if (a.a[3] == null || b.a[3] == null || b.t - a.t > 1.5) continue;
@@ -248,12 +526,35 @@ function draw() {
       g.beginPath(); g.moveTo(X(a.t), Y(a.a[3])); g.lineTo(X(b.t), Y(b.a[3])); g.stroke();
     }
   }
+  // direct labels at the line ends, nudged apart so they never overlap
+  ends.sort((a, b) => a.y - b.y);
+  for (let k = 1; k < ends.length; k++) ends[k].y = Math.max(ends[k].y, ends[k - 1].y + 15);
+  g.textAlign = "left";
+  for (const e of ends) {
+    g.fillStyle = COLORS[e.i]; g.beginPath(); g.arc(right + 8, e.y, 4, 0, 2 * Math.PI); g.fill();
+    g.fillStyle = V("ink"); g.font = `${e.main ? 600 : 400} 12px ${FONT}`;
+    g.fillText(`${ANGLE_NAMES[e.i]} ${Math.round(e.a)}°`, right + 16, e.y);
+  }
+  // hover: crosshair and the four angles at that moment
+  const tip = $("charttip");
+  if (chartHover != null && chartHover >= left && chartHover <= right && frames.length) {
+    const t = now - (right - chartHover) / (right - left) * WINDOW;
+    const f = frames.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a);
+    if (Math.abs(f.t - t) < 1) {
+      g.strokeStyle = V("ink-2"); g.lineWidth = 1; g.beginPath(); g.moveTo(X(f.t), top); g.lineTo(X(f.t), bottom); g.stroke();
+      tip.innerHTML = `${(now - f.t).toFixed(1)} s ago<br>` + f.a.map((v, i) => `${ANGLE_NAMES[i]} ${deg(v)}`).join("<br>");
+      tip.style.display = "block"; tip.style.top = "8px";
+      tip.style.left = (X(f.t) + (X(f.t) > w / 2 ? -tip.offsetWidth - 12 : 12)) + "px";
+    } else tip.style.display = "none";
+  } else tip.style.display = "none";
+
+  if (document.body.classList.contains("projector")) drawRom($("s-rom"), true); else drawRom($("rom"), false);
   if (firstRep) {
     const s = Math.floor(Date.now() / 1000 - firstRep);
     $("clock").textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
   }
   const warning = framingWarning(now);
-  $("banner").textContent = warning; $("banner").style.display = warning ? "block" : "none";
+  for (const id of ["banner", "s-banner"]) { $(id).textContent = warning; $(id).classList.toggle("show", !!warning); }
   requestAnimationFrame(draw);
 }
 
@@ -290,7 +591,7 @@ function onFrame(f) {
   f.t = Date.now() / 1000;
   frames.push(f);
   if (f.a.every(v => v != null)) lastFull = Date.now();
-  f.a.forEach((v, i) => $("v" + i).textContent = v == null ? "—" : Math.round(v) + "°");
+  f.a.forEach((v, i) => $("v" + i).textContent = deg(v));
   const recent = frames.filter(x => f.t - x.t <= 3);
   if (recent.length > 1) $("fps").textContent = ((recent.length - 1) / (f.t - recent[0].t)).toFixed(1) + " fps";
 }
@@ -325,30 +626,86 @@ function drawCam(e) {
   camImg.onload = () => {
     const c = $("camview"), g = c.getContext("2d");
     const scale = Math.min(c.width / camImg.width, c.height / camImg.height);
-    g.fillStyle = "#0b0e12"; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = V("ink"); g.fillRect(0, 0, c.width, c.height);
     g.drawImage(camImg, 0, 0, camImg.width * scale, camImg.height * scale);
     if (!e.kp) return;
     const P = i => [e.kp[i][0] * scale, e.kp[i][1] * scale];
-    g.lineWidth = 3; g.strokeStyle = "#38bdf8";
-    for (const [a, b] of BONES) if (e.kp[a][2] >= 50 && e.kp[b][2] >= 50) {
-      g.beginPath(); g.moveTo(...P(a)); g.lineTo(...P(b)); g.stroke();
+    g.lineCap = "round";
+    for (const [width, color] of [[6, "rgba(0,0,0,.55)"], [3, "#ffffff"]]) {  // white bones on a dark outline read on any image
+      g.lineWidth = width; g.strokeStyle = color;
+      for (const [a, b] of BONES) if (e.kp[a][2] >= 50 && e.kp[b][2] >= 50) {
+        g.beginPath(); g.moveTo(...P(a)); g.lineTo(...P(b)); g.stroke();
+      }
     }
     for (let i = 5; i < 17; i++) {
-      g.fillStyle = e.kp[i][2] >= 50 ? "#2ee59d" : "#f87171";
+      g.fillStyle = "#ffffff"; g.beginPath(); g.arc(...P(i), 7, 0, 2 * Math.PI); g.fill();
+      g.fillStyle = e.kp[i][2] >= 50 ? V("good") : V("bad");
       g.beginPath(); g.arc(...P(i), 5, 0, 2 * Math.PI); g.fill();
     }
     $("checks").innerHTML = framingChecks(e.kp, camImg.width, camImg.height)
-      .map(([ok, t]) => `<li class="${ok ? "ok-t" : "bad-t"}">${t}</li>`).join("");
+      .map(([ok, t]) => `<li class="${ok ? "ok" : "no"}">${t}</li>`).join("");
   };
   camImg.src = "data:image/jpeg;base64," + e.img;
 }
 function showCamera(on, seconds) {
   camUntil = on ? Date.now() + seconds * 1000 : 0;
   $("framing").classList.toggle("on", on);
-  $("frame").classList.toggle("live", on);
+  $("frame").classList.toggle("on", on);
   if (!on) $("frame").textContent = "Framing";
 }
 setInterval(() => { if (camUntil) $("frame").textContent = `Framing ${Math.max(0, Math.round((camUntil - Date.now()) / 1000))} s`; }, 500);
+
+function setStatus(ok, msg) {
+  connected = ok;
+  for (const id of ["status", "s-status"]) { $(id).classList.toggle("ok", ok); $(id).lastElementChild.textContent = msg; }
+}
+
+// Buttons: busy while the request runs; a refused request says why instead of failing silently.
+let toastTimer = 0;
+async function post(btn, path) {
+  btn.setAttribute("aria-busy", "true"); btn.disabled = true;
+  try {
+    const r = await fetch(path, { method: "POST" });
+    if (!r.ok) throw new Error(r.status === 503 ? "The Wio is not connected" : `Request failed (${r.status})`);
+  } catch (err) {
+    $("toast").textContent = err.message.startsWith("Failed") ? "Panel stopped: run tools/panel.py" : err.message;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").textContent = "", 4000);
+  } finally { btn.removeAttribute("aria-busy"); btn.disabled = false; }
+}
+
+function projector(on) {
+  document.body.classList.toggle("projector", on);
+  $("proj").classList.toggle("on", on);
+  if (on && document.documentElement.requestFullscreen && !document.fullscreenElement)
+    document.documentElement.requestFullscreen().catch(() => {});
+  if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) projector(false); });
+document.addEventListener("keydown", e => {
+  if (e.target.closest("input, textarea") || e.metaKey || e.ctrlKey) return;
+  if (e.key === "p" || e.key === "P") projector(!document.body.classList.contains("projector"));
+  else if (e.key === "Escape") projector(false);
+});
+
+$("chart").addEventListener("mousemove", e => chartHover = e.offsetX);
+$("chart").addEventListener("mouseleave", () => chartHover = null);
+$("rom").addEventListener("mousemove", e => {
+  const hit = ($("rom")._bars || []).find(([a, b]) => e.offsetX >= a && e.offsetX < b), tip = $("romtip");
+  romHover = hit ? hit[3] : null;
+  if (!hit) { tip.style.display = "none"; return; }
+  const r = hit[2], p = PROFILE[r.exercise];
+  tip.innerHTML = `<b>Rep ${hit[4]}</b> · ${r.valid ? "✓ valid" : "✗ " + faultText(r.faults)}<br>` +
+    `Deepest ${deg(farAngle(r))} (target ${p ? p.target + "°" : "—"})<br>Duration ${secs(r.ms)}` +
+    (r.exercise === "sentadilla" && r.torso != null ? `<br>Chest lean ${deg(r.torso)}` : "");
+  tip.style.display = "block"; tip.style.top = "8px";
+  tip.style.left = Math.min(e.offsetX + 14, $("rom").clientWidth - tip.offsetWidth) + "px";
+});
+$("rom").addEventListener("mouseleave", () => { romHover = null; $("romtip").style.display = "none"; });
+$("romtable-btn").onclick = () => {
+  const show = $("romtable").hidden;
+  $("romtable").hidden = !show; $("rom").parentElement.hidden = show;
+  $("romtable-btn").setAttribute("aria-pressed", show); $("romtable-btn").textContent = show ? "Chart" : "Table";
+};
 
 const es = new EventSource("/events");
 es.onmessage = m => {
@@ -356,19 +713,20 @@ es.onmessage = m => {
   if (e.type === "frame") onFrame(e);
   else if (e.type === "ei") showProbs(e.probs);
   else if (e.type === "exercise") { showExercise(e.label); render(); }
-  else if (e.type === "mode") { wio = e; render(); }
+  else if (e.type === "mode") { onMode(e); render(); }
   else if (e.type === "rep") { reps.push(e); firstRep ??= e.epoch; render(); }
-  else if (e.type === "reps") { reps = e.items; firstRep = reps.length ? reps[0].epoch : null;
-                                if (!reps.length) $("clock").textContent = "00:00"; render(); }
+  else if (e.type === "reps") { reps = e.items; setFrom = null; firstRep = reps.length ? reps[0].epoch : null;
+                                if (!reps.length) { $("clock").textContent = "00:00"; setFrom = 0; } render(); }
   else if (e.type === "camera") showCamera(e.on, e.seconds);
   else if (e.type === "cam") drawCam(e);
-  else if (e.type === "status") { $("status").textContent = e.msg; $("status").className = "pill" + (e.ok ? " ok" : ""); }
+  else if (e.type === "status") setStatus(e.ok, e.msg);
 };
-es.onerror = () => { $("status").textContent = "Panel stopped: run tools/panel.py"; $("status").className = "pill"; };
-$("reset").onclick = () => fetch("/reset", { method: "POST" });
-$("start").onclick = () => fetch("/start", { method: "POST" });
-$("end").onclick = () => fetch("/end", { method: "POST" });
-$("frame").onclick = () => fetch(camUntil ? "/camera/off" : "/camera/on", { method: "POST" });
+es.onerror = () => setStatus(false, "Panel stopped: run tools/panel.py");
+$("reset").onclick = () => post($("reset"), "/reset");
+$("start").onclick = () => post($("start"), "/start");
+$("end").onclick = () => post($("end"), "/end");
+$("frame").onclick = () => post($("frame"), camUntil ? "/camera/off" : "/camera/on");
+$("proj").onclick = () => projector(!document.body.classList.contains("projector"));
 render();
 requestAnimationFrame(draw);
 </script>

@@ -127,8 +127,11 @@ Con el Wio corriendo y conectado por USB:
 ```
 
 Abre `http://localhost:8000` con el ejercicio que detecta Edge Impulse, las reps válidas y con
-error, el gráfico de ángulos con la zona objetivo (en sentadilla también el límite de inclinación
-del torso, en rojo cuando se pasa) y el resumen de la sesión. Anuncia el ejercicio y cuenta las reps
+error de la serie actual, una barra por rep con el rango de movimiento que alcanzó contra la meta,
+el gráfico de ángulos con la zona objetivo (en sentadilla también el límite de inclinación
+del torso, en rojo cuando se pasa) y el resumen de la sesión. El botón **Projector** (o la tecla
+**P**) pasa a una vista de pantalla completa para el proyector: contador gigante, veredicto de la
+última rep y las barras de la serie. Esc vuelve al panel normal. Anuncia el ejercicio y cuenta las reps
 en voz alta (`--sin-voz` para apagarlo), se reconecta solo si el Wio se cae y guarda cada sesión
 en `GymCoachIA/data/sesiones/*.csv`, con el ángulo mínimo, el máximo y la inclinación del torso de
 cada rep. No necesita internet.
