@@ -27,6 +27,9 @@ Marcas con cinta en el piso:
 3. Un **rectángulo** para las patas de la silla de la extensión, sentado también de perfil.
 4. El contorno del **soporte de la cámara**.
 
+Cómo armar el soporte con trípode, dónde va el Wio, cómo pasar los cables y el plan B sin trípode:
+`GymCoachIA/docs/STATION.md`.
+
 Antes de empezar, verificá en el panel que se vea el cuerpo **entero, de la cabeza a los pies**, también
 en lo más bajo de la sentadilla. Sin tobillos no hay ángulo de rodilla.
 

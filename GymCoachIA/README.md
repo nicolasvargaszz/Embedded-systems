@@ -247,6 +247,7 @@ the XIAO. Cloud delivery is best effort; `docs/BLYNK.md` describes the limits.
 | `tools/evaluate_predictions.py` | Confusion matrix, per-class F1 and macro F1 |
 | `tools/install_arduino.py`, `build.py` | Dependency setup, compile and explicit upload |
 | `tools/run_tests.py`, `tests/` | Automated logic and dataset checks |
+| `docs/STATION.md` | Tripod camera mount and floor marks for a repeatable camera position |
 | `docs/VALIDATION.md` | What was verified and what needs hardware testing |
 
 Run software checks with `python3 tools/run_tests.py`. A C++ compiler is required.
