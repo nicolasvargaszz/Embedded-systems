@@ -1,4 +1,4 @@
-# Final demo script (8 min, 4 speakers): DRAFT
+# Final demo script (8 min, 4 speakers)
 
 Slides: `proyecto/Gym_Coach_IA_Final_Slides.pptx` (speaker notes inside). Every number was measured on our recordings; the source is
 in `HANDOFF.md` section 5. Keep the order: what changed since the midterm first, then the demo.
@@ -53,8 +53,8 @@ whole body is in the image." [photo of the box, photo of the floor mark]
 the take and asks how many reps you really did.
 
 For an honest number we used a person who had never recorded before. The midterm model scored 0.92
-on him but only 0.68 on me, the demo user. Adding my station data took me to 0.77 and him to 0.81;
-adding one more person gave him 0.88 and me 0.73. So the station data mostly helps whoever recorded
+on that new person but only 0.68 on me, the demo user. Adding my station data took me to 0.77 and the new person to 0.81;
+adding one more person gave the new person 0.88 and me 0.73. So the station data mostly helps whoever recorded
 it, and generalizing needs more people. The Wio runs the model that works best for the demo user."
 
 **Slide 6: The rep counter (~60 s)**
