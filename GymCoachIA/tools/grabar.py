@@ -107,6 +107,18 @@ def missing_hint(frames) -> str:
     axis, n = missing.most_common(1)[0]
     return f"falta {axis} en {100 * n // len(frames)}% (necesita {JOINTS[axis]})"
 
+def aviso_voz(frames) -> str:
+    """Short spoken warning when most recent frames lack an angle, so a person at 3 m hears it."""
+    if not frames or sum(f.valid for f in frames) * 2 >= len(frames):
+        return ""
+    if all(f.side < 0 for f in frames):
+        return "No te veo. Volvé a la X."
+    missing = Counter(axis for f in frames for axis, v in zip(AXES, f.values)
+                      if not (math.isfinite(v) and 0 <= v <= 180))
+    axis = missing.most_common(1)[0][0] if missing else "torso"
+    parte = "el brazo derecho" if axis == "codo" else "la pierna derecha"
+    return f"No te veo {parte}. Perfil derecho."
+
 class Voz:
     def __init__(self, on: bool):
         self.on = on and shutil.which("say") is not None
@@ -140,8 +152,12 @@ def open_port(port: str | None):
     time.sleep(2)  # USB board reset, if any, happens before the recording
     return connection
 
-def grabar_una(connection, label, persona, lado, serie, seconds, output: Path, notes="", reps=None, ask=None):
-    """Record one series on an open port. Returns the metadata written next to the raw CSV."""
+def grabar_una(connection, label, persona, lado, serie, seconds, output: Path, notes="", reps=None, ask=None,
+               voz=None):
+    """Record one series on an open port. Returns the metadata written next to the raw CSV.
+
+    With voz, it speaks "ten seconds" near the end and "stop" the moment the recording ends,
+    before asking for the reps, so a person far from the screen knows when to stop."""
     import serial
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     stem = f"{label}.{persona}_{lado}_s{serie:03d}_{stamp}"
@@ -155,7 +171,8 @@ def grabar_una(connection, label, persona, lado, serie, seconds, output: Path, n
             # CAM 0: a framing view left on by the panel would halve the frame rate of the recording
             connection.write(f"CAM 0\nSIDE {'LEFT' if lado == 'izq' else 'RIGHT'}\nSTREAM 1\n".encode())
             writer = csv.writer(f); writer.writerow(RAW_HEADER)
-            started = time.monotonic(); report_at = started
+            started = time.monotonic(); report_at = started; warned = seconds < 20
+            spoke_at = started  # no warning in the first seconds, while the person settles
             print(f"Recording {label}, participant {persona}, side {lado}. Ctrl+C stops safely.")
             try:
                 while time.monotonic() - started < seconds:
@@ -169,8 +186,13 @@ def grabar_una(connection, label, persona, lado, serie, seconds, output: Path, n
                         writer.writerow((t, frame.side, *frame.values)); f.flush()
                         frames += 1; valid += frame.valid; recent.append(frame)
                     now = time.monotonic()
+                    if voz and not warned and seconds - (now - started) <= 10:
+                        voz.decir("Diez segundos"); warned = True
                     if now - report_at >= 2:
                         hint = missing_hint(recent)
+                        aviso = aviso_voz(recent) if voz else ""
+                        if aviso and now - spoke_at >= 8 and seconds - (now - started) > 12:
+                            voz.decir(aviso); spoke_at = now
                         print(f"{frames} frames; {valid} with all four angles" + (f"  <- {hint}" if hint else ""))
                         report_at = now; recent = []
                     if not frames and now - started > 15:
@@ -179,6 +201,8 @@ def grabar_una(connection, label, persona, lado, serie, seconds, output: Path, n
                 reason = "user_stop"
             finally:
                 connection.write(b"STREAM 0\n")
+                if voz:
+                    voz.decir("Stop." if label == "descanso" else "Stop. ¿Cuántas repeticiones?")
     except (serial.SerialException, OSError, ValueError, RuntimeError) as error:
         reason = str(error)
         print(f"Recording stopped: {error}")
@@ -190,7 +214,7 @@ def grabar_una(connection, label, persona, lado, serie, seconds, output: Path, n
     if real_reps is None and label != "descanso" and ask:
         try:
             answer = input("How many reps were really done? (Enter to skip) ").strip()
-        except EOFError:
+        except (EOFError, KeyboardInterrupt):  # Ctrl+C here keeps the take, without a count
             answer = ""
         real_reps = int(answer) if answer.isdigit() else None
     outputs = export(raw, output / "ei") if frames else []
@@ -238,8 +262,7 @@ def recorrer(connection, args, pendientes, voz, hechas) -> int:
                 print(f"  {i}...", flush=True); voz.decir(str(i)); time.sleep(1)
             voz.decir("Ya")
             meta = grabar_una(connection, label, persona, args.lado, serie, args.seconds, args.output,
-                              notes=notes, ask=True)
-            voz.decir("Stop")
+                              notes=notes, ask=True, voz=voz)
             if meta is None:
                 print("No se pudo grabar (puerto). Revisar el cable.")
                 return 1

@@ -15,7 +15,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from dataset import LABELS, Frame
-from grabar import plan_sesion, ya_grabada, missing_hint
+from grabar import plan_sesion, ya_grabada, missing_hint, aviso_voz
 
 class SessionPlanTests(unittest.TestCase):
     def test_protocol_order_rotates_and_covers_everything(self):
@@ -45,6 +45,15 @@ class SessionPlanTests(unittest.TestCase):
         self.assertIn("tobillo", missing_hint(frames))
         self.assertEqual(missing_hint([Frame(1, 1, (90, 170, 150, 10))]), "")
         self.assertIn("nadie", missing_hint([Frame(1, -1, (nan,) * 4)]))
+
+    def test_spoken_warning_only_when_most_frames_are_lost(self):
+        nan = float("nan")
+        good, no_arm = Frame(1, 1, (90, 170, 150, 10)), Frame(1, 1, (nan, 170, 150, 10))
+        self.assertEqual(aviso_voz([good] * 5), "")
+        self.assertEqual(aviso_voz([good, good, no_arm]), "")
+        self.assertIn("brazo derecho", aviso_voz([no_arm, no_arm, good]))
+        self.assertIn("pierna derecha", aviso_voz([Frame(1, 1, (90, nan, 150, 10))] * 3))
+        self.assertIn("X", aviso_voz([Frame(1, -1, (nan,) * 4)] * 3))
 
 @unittest.skipUnless(os.name == "posix" and importlib.util.find_spec("serial"), "POSIX pseudo-terminal and pyserial required")
 class RecorderIntegrationTests(unittest.TestCase):
