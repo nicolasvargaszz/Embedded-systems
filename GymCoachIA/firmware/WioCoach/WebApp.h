@@ -125,7 +125,26 @@ drawChips();drawGoal();drawHist();drawVoice();poll();
 
 const char* textOr(const char* s) { return s && *s ? s : ""; }
 
+// The RTL8720 link fails on one big send (the whole 11 KB page at once closed the connection on the
+// phone), so the page goes out in 1 KB pieces. Each request is logged on USB serial as "# web ...".
+void sendPage() {
+  const size_t len = sizeof(PAGE) - 1;
+  server.setContentLength(len);
+  server.send(200, "text/html", "");
+  WiFiClient client = server.client();
+  size_t sent = 0;
+  while (sent < len && client.connected()) {
+    const size_t n = min(static_cast<size_t>(1024), len - sent);
+    const size_t w = client.write(reinterpret_cast<const uint8_t*>(PAGE) + sent, n);
+    if (!w) break;
+    sent += w;
+  }
+  if (Serial) { Serial.print("# web page sent="); Serial.print(sent); Serial.print('/'); Serial.println(len); }
+}
+
+uint32_t statusCount = 0;
 void sendStatus() {
+  const uint32_t t0 = millis();
   static const char* const modes[] = {"idle", "auto", "running", "paused", "done"};
   static const char* const labels[] = {"curl", "sentadilla", "extension", "descanso"};
   const uint32_t now = millis();
@@ -142,6 +161,10 @@ void sendStatus() {
            webRep.seq, webRep.valid ? 1 : 0, webRep.faults, static_cast<unsigned long>(webRep.ms));
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "application/json", json);
+  if (Serial && (++statusCount <= 5 || statusCount % 20 == 0)) {
+    Serial.print("# web status n="); Serial.print(statusCount); Serial.print(" bytes="); Serial.print(strlen(json));
+    Serial.print(" ms="); Serial.println(millis() - t0);
+  }
 }
 
 // /start?ex=auto|curl|sentadilla|extension&goal=N: same as choosing on the Wio and pressing the stick.
@@ -175,12 +198,15 @@ void begin() {
   if (!up) return;
   const IPAddress ip = WiFi.softAPIP();
   snprintf(address, sizeof(address), "%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
-  server.on("/", HTTP_GET, [] { server.send_P(200, "text/html", PAGE); });
+  server.on("/", HTTP_GET, sendPage);
   server.on("/s", HTTP_GET, sendStatus);
   server.on("/start", HTTP_POST, start);
   server.on("/end", HTTP_POST, end);
   server.on("/pause", HTTP_POST, pause);
-  server.onNotFound([] { server.send(404, "text/plain", "not found"); });
+  server.onNotFound([] {
+    if (Serial) { Serial.print("# web 404 "); Serial.println(server.uri()); }
+    server.send(404, "text/plain", "not found");
+  });
   server.begin();
 }
 
