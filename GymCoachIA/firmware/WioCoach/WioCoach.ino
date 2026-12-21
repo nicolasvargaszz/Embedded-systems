@@ -8,6 +8,10 @@
 #include "Outputs.h"
 #include "EIAdapter.h"
 #include "Uplink.h"
+#if COACH_USE_WIFI
+#include <rpcWiFi.h>
+#include <WebServer.h>
+#endif
 #include <TFT_eSPI.h> // after STL: this bundled LCD library defines a min macro
 
 using coach::Exercise;
@@ -81,7 +85,8 @@ void printVersion() {
 #else
   Serial.print(" ei=0");
 #endif
-  Serial.print(" servo="); Serial.println(COACH_USE_SERVO);
+  Serial.print(" servo="); Serial.print(COACH_USE_SERVO);
+  Serial.print(" wifi="); Serial.println(COACH_USE_WIFI);
 }
 void startSet(Exercise e) {
   if (summaryPending) return;
@@ -155,6 +160,8 @@ void handleKeys(uint32_t now) {
   else if (field == 2) weightKg = coach::clampf(weightKg + delta * 0.5f, 0, 250);
   else { sideChoice = ((sideChoice + 1 + delta + 3) % 3) - 1; vision.requestedSide = sideChoice; vision.unlock(); }
 }
+void handleCommand();
+#include "WebApp.h"
 void handleCommand() {
   if (!strcmp(command, "CAM 1") || !strcmp(command, "CAM 0")) { vision.withImage = command[4] == '1'; return; }
   // Same as the stick, for the laptop panel: START = AUTO set (identify, then count); END = finish the set.
@@ -173,7 +180,12 @@ void handleCommand() {
   else if (!strcmp(command, "SIDE RIGHT")) { sideChoice = 1; vision.requestedSide = 1; vision.unlock(); }
   else if (!strcmp(command, "STATUS")) {
     printVersion();
-    Serial.print("# vision_error="); Serial.print(vision.lastError); Serial.print(" queue="); Serial.println(uplink.queued()); return;
+    Serial.print("# vision_error="); Serial.print(vision.lastError); Serial.print(" queue="); Serial.println(uplink.queued());
+#if COACH_USE_WIFI
+    Serial.print("# wifi up="); Serial.print(webapp::up); Serial.print(" ssid="); Serial.print(WIFI_SSID);
+    Serial.print(" url=http://"); Serial.println(webapp::address);  // never print the password
+#endif
+    return;
   }
   else { Serial.println("# commands: STREAM 1|0, START, END, SIDE AUTO|LEFT|RIGHT, STATUS"); return; }
   counter.loseTracking(); classifier.reset();
@@ -310,6 +322,14 @@ void setup() {
 #if !COACH_SELF_TEST
   vision.begin();
 #endif
+#if COACH_USE_WIFI
+  lcd.drawString("Starting Wi-Fi...", 8, 100, 2);
+  webapp::begin();
+  static char wifiNotice[64];
+  if (webapp::up) snprintf(wifiNotice, sizeof(wifiNotice), "%s / %s  http://%s", WIFI_SSID, WIFI_PASSWORD, webapp::address);
+  else snprintf(wifiNotice, sizeof(wifiNotice), "Wi-Fi failed");
+  notice = wifiNotice;
+#endif
   lastLoop = millis(); printVersion();
 }
 void loop() {
@@ -324,6 +344,9 @@ void loop() {
   if (now - lastUI > 2000) { lastUI = now; outputs.beep(phase == 3 ? 3 : 1); lcd.fillScreen(TFT_BLACK); lcd.drawString("OUTPUT SELF TEST", 12, 80, 4); }
 #else
   readCommands(); handleKeys(now);
+#if COACH_USE_WIFI
+  webapp::tick();
+#endif
   if (summaryPending && uplink.enqueue(exercise, counter.good, counter.bad, goal, weightKg, setMs, counter.good >= goal)) summaryPending = false;
   if (now - lastVision >= settings::VISION_PERIOD_MS) readPose();
   logMode();

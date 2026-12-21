@@ -10,6 +10,10 @@
 #ifndef COACH_USE_SERVO
 #define COACH_USE_SERVO 1
 #endif
+// Set 1 (tools/build.py wio --wifi) for the phone web app over the Wio's own Wi-Fi (WebApp.h).
+#ifndef COACH_USE_WIFI
+#define COACH_USE_WIFI 0
+#endif
 // Set 1 for an output-only hardware check. Restore 0 for the camera coach.
 #ifndef COACH_SELF_TEST
 #define COACH_SELF_TEST 0

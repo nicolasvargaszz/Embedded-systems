@@ -5,5 +5,6 @@ __pycache__/
 build/
 data/
 firmware/XiaoBridge/secrets.h
+firmware/WioCoach/secrets.h
 *.zip
 firmware/WioCoach/ei_model.h
