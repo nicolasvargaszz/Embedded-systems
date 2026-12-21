@@ -17,3 +17,8 @@ build/
 
 # Credenciales: nunca al repo
 .ei_api_key
+secrets.h
+# Parche del anillo de un compañero: trae una clave de Wi-Fi
+anillo.txt
+PanelAnillo.txt
+COMO_USAR.md
