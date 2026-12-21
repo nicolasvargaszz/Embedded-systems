@@ -288,7 +288,7 @@ const SHORT = [[8, "chest"], [1, "range"], [2, "return"], [4, "fast"]];
 // Same thresholds as the Wio (CoachCore.h profile): which angle counts and where the rep must reach.
 // maxTorso: chest lean limit (degrees from vertical) that fails a squat with "Chest up".
 // dir: -1 when the counted angle closes during the rep (its deepest point is the minimum), +1 when it opens.
-const PROFILE = { curl: { angle: 0, start: 120, target: 90, dir: -1 }, sentadilla: { angle: 1, start: 145, target: 135, maxTorso: 45, dir: -1 },
+const PROFILE = { curl: { angle: 0, start: 120, target: 100, dir: -1 }, sentadilla: { angle: 1, start: 145, target: 140, maxTorso: 45, dir: -1 },
                   extension: { angle: 1, start: 130, target: 135, dir: 1 } };
 const css = getComputedStyle(document.documentElement);
 const V = n => css.getPropertyValue("--" + n).trim();

@@ -34,14 +34,14 @@ class SweepTests(unittest.TestCase):
     def test_sweep_raises_target_for_shallow_curls(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)
-            files = [write(folder, "curl.p1_der_s001_x", curls(5, 100), real=5),
+            files = [write(folder, "curl.p1_der_s001_x", curls(5, 110), real=5),
                      write(folder, "descanso.p1_der_s001_x", [160.0] * 60)]
             exe = replay.binary()
             base = replay.defaults()["curl"]
             curl = [(files[0], "curl", 5)]
             current = replay.score(exe, curl, "curl", base)
-            self.assertEqual(current["good_error"], 5)  # 100 deg never reaches the 90 deg target
-            fixed = replay.score(exe, curl, "curl", dict(base, target=105))
+            self.assertEqual(current["good_error"], 5)  # 110 deg never reaches the 100 deg target
+            fixed = replay.score(exe, curl, "curl", dict(base, target=115))
             self.assertEqual(fixed["good_error"], 0)
             out = io.StringIO()
             with redirect_stdout(out):

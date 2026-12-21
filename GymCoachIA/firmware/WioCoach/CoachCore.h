@@ -106,9 +106,9 @@ struct Profile {
 };
 inline Profile profile(Exercise e) {
   Profile p;
-  if (e == Exercise::Curl) { p.startGate = 110; p.goodRest = 120; p.target = 90; p.direction = -1; }
-  else if (e == Exercise::Squat) { p.startGate = 140; p.goodRest = 145; p.target = 135; p.direction = -1; }
-  else { p.startGate = 125; p.goodRest = 130; p.target = 135; p.direction = 1; }
+  if (e == Exercise::Curl) { p.startGate = 110; p.goodRest = 120; p.target = 100; p.direction = -1; }
+  else if (e == Exercise::Squat) { p.startGate = 140; p.goodRest = 145; p.target = 140; p.direction = -1; }
+  else { p.startGate = 125; p.goodRest = 130; p.target = 135; p.direction = 1; p.reversal = 30; }
   return p;
 }
 enum Fault : uint8_t { None = 0, Range = 1, RestRange = 2, Fast = 4, Torso = 8 };
