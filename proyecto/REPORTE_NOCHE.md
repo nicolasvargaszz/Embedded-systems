@@ -29,14 +29,14 @@ Nada. Lo único pendiente es la prueba física, porque el Wio no estaba conectad
 
 ## 3. Lo que tenés que hacer vos, en orden
 
-Todo se corre desde `~/Desktop/Code/embedded/GymCoachIA`. `build.py` y `replay.py` andan con `python3`;
+Todo se corre desde `~/Code/embedded/GymCoachIA`. `build.py` y `replay.py` andan con `python3`;
 `grabar.py` y `panel.py` necesitan el venv porque usan pyserial.
 
 **Hoy o mañana, con el Wio (unos 15 min):**
 
 1. Flashear el firmware v2. Usa el mismo modelo del mid demo; solo agrega la versión:
    ```bash
-   cd ~/Desktop/Code/embedded/GymCoachIA
+   cd ~/Code/embedded/GymCoachIA
    python3 tools/build.py wio --ei --no-servo --upload $(ls /dev/cu.usbmodem* | head -1)
    ```
 2. Chequeo. Parate de perfil frente a la cámara y esperá

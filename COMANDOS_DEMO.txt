@@ -1,59 +1,55 @@
-GYM COACH IA - COMANDOS PARA EL MID DEMO (no necesitan internet)
-================================================================
+GYM COACH IA - COMANDOS PARA EL FINAL DEMO (22 dic, 10:20; no necesitan internet)
+====================================================================================
 
-0) Ver que el Wio esta conectado (los comandos de abajo toman el puerto solos)
+Carpeta: ~/Code/embedded/GymCoachIA   (ya no ~/Desktop/Code)
+
+0) Armar la estacion (5 min)
+   - Caja con la lente a 1.0 m del piso, derecha (0 grados). Libros abajo si la mesa es baja.
+   - Cinta metrica: X en el piso a 3.0 m de la lente. Marca "STAND HERE" con la flecha.
+   - Sabana lisa atras, luz de frente o de costado, nada de ventanas atras. Ropa oscura.
+   - Silla para la extension: de perfil, sobre la sabana, sentarse en el borde, tobillo libre.
+
+1) Ver que el Wio esta conectado
 
    ls /dev/cu.usbmodem*
 
+2) Chequeo antes de la demo (pararse en la X de perfil derecho y quedarse quieto 15 s)
 
-1) (Opcional) Probar salidas: RGB, LEDs y buzzer, sin camara
+   ~/.venvs/gym-coach/bin/python ~/Code/embedded/GymCoachIA/tools/panel.py --chequeo
 
-   python3 ~/Desktop/Code/embedded/GymCoachIA/tools/build.py wio --self-test --no-servo --upload $(ls /dev/cu.usbmodem* | head -1)
+   Todo tiene que dar PASS: firmware con ei=1137615/..., Vision AI sin error, >= 2.5 fps,
+   cuerpo entero >= 80%.
 
+3) PANEL EN LA COMPU (abre http://localhost:8000)
 
-2) Cargar el firmware del demo (modelo de Edge Impulse, sin servo)
+   ~/.venvs/gym-coach/bin/python ~/Code/embedded/GymCoachIA/tools/panel.py
 
-   python3 ~/Desktop/Code/embedded/GymCoachIA/tools/build.py wio --ei --no-servo --upload $(ls /dev/cu.usbmodem* | head -1)
+   - "Framing" (60 s): imagen de la camara con el esqueleto, para acomodar la estacion.
+     Las 4 lineas en verde. Mientras esta prendido la camara baja a 1.5 fps.
+   - "Start set": el Wio elige el ejercicio solo (AUTO) y cuenta. "End set" para terminar.
+   - Tocar Start set justo antes de empezar, no quedarse quieto mucho rato con la serie abierta.
+   - Sin voz: --sin-voz.   Cortar: Ctrl+C
 
-   En el Wio: con el stick elegir AUTO (EI) y apretar.
+4) (Solo si hace falta) Volver a cargar el firmware
 
+   python3 ~/Code/embedded/GymCoachIA/tools/build.py wio --ei --no-servo --upload $(ls /dev/cu.usbmodem* | head -1)
 
-3) PANEL EN LA COMPU + voz en ingles (cerrar antes el Arduino IDE).
-   Abre solo el navegador en http://localhost:8000: ejercicio detectado, reps, errores,
-   grafico de angulos y resumen de la sesion. Encuentra el Wio solo y se reconecta si se cae.
-   Guarda las reps en GymCoachIA/data/sesiones/*.csv.  Boton "New session" = empezar de cero.
+   Despues de flashear casi siempre queda "Check Vision AI": desenchufar y enchufar el USB del Wio.
 
-   ~/.venvs/gym-coach/bin/python ~/Desktop/Code/embedded/GymCoachIA/tools/panel.py
-
-   PARA QUE CUENTE REPS: boton verde "Start set" en el panel (o AUTO (EI) + stick en el Wio).
-   Quedarse quieto en la posicion inicial, despues hacer el ejercicio: el Wio fija ese ejercicio.
-   Para cambiar de ejercicio: "End set" y otra vez "Start set".
-
-   Sin voz: agregar --sin-voz.   Cortar: Ctrl+C
-
-3b) Solo voz, sin panel (lo de antes). Para acomodarse en el encuadre agregar --camara
-    y despues cortarlo, porque mandar la imagen pone lento al Wio.
-
-   ~/.venvs/gym-coach/bin/python ~/Desktop/Code/embedded/GymCoachIA/tools/probar_modelo.py --en-vivo --port $(ls /dev/cu.usbmodem* | head -1)
-
-
-PLAN B - Vision AI enchufada directo a la compu por USB-C (sin Wio)
-
-   ~/.venvs/gym-coach/bin/python ~/Desktop/Code/embedded/proyecto/coach_pc.py
-
+COMO HACER LOS EJERCICIOS EN LA DEMO (la camara va a 3 fps)
+- LENTO: 2 s bajando, 1 s abajo, 2 s subiendo. Una sentadilla de 1 s no se ve.
+- Rango completo: curl hasta el hombro, sentadilla con el muslo paralelo, pierna recta en la extension.
+- Pararse del todo entre sentadilla y sentadilla. Mancuerna o botella en la mano DERECHA.
 
 SI ALGO FALLA
-- "can't open file": usar los comandos con la ruta completa, como estan aca.
-- Puerto ocupado: cerrar Arduino IDE u otra terminal que tenga el script abierto.
-- No sube el firmware: deslizar 2 veces rapido el interruptor hacia abajo y repetir el paso 2.
-- Camara sin imagen / no detecta nada:
-    * Grove al puerto IZQUIERDO del Wio, bien metido en las dos puntas (o cambiar el cable).
-    * Cinta de la camara derecha, hasta el fondo y con la trabita cerrada (con el USB desenchufado).
-    * Desenchufar el USB 5 s y volver a enchufar.
-- "la camara no ve las 6 articulaciones": ponerse de COSTADO, a 2-3 m, cuerpo entero en cuadro.
-- Solo reconoce el curl: la camara no ve las piernas. Alejarla o bajarla hasta que se vean
-  los PIES (la rodilla necesita cadera, rodilla y tobillo). El panel avisa cual parte falta.
-- El panel no suma reps: el Wio cuenta solo con una serie iniciada. Apretar "Start set"
-  en el panel; el recuadro celeste dice que esta haciendo el Wio.
+- Wio dice "Check Vision AI / left Grove" o todo da vacio (vision_error=3):
+    reconectar el cable Grove en las dos puntas (puerto IZQUIERDO del Wio) y desenchufar/enchufar el USB.
+- Wio trabado en "Starting Gym Coach IA..." o la camara no ve nada aunque el Grove este bien:
+    es la CINTA de la camara. Desenchufar, abrir la trabita, meter la cinta derecha hasta el fondo,
+    cerrar. Pegarla con cinta adhesiva para que no se mueva.
+- Puerto ocupado: cerrar Arduino IDE u otra terminal con grabar.py o panel.py abiertos.
+- No sube el firmware: deslizar 2 veces rapido el interruptor hacia abajo y repetir el paso 4.
+- "The camera sees the LEFT side": darse vuelta, lado DERECHO hacia la camara.
+- Cuenta mal la sentadilla: mas lento y mas profundo. Mirar Framing: los pies tienen que verse.
 
-Tener grabado el video del demo por si falla en vivo. 8 minutos, sin pasarse.
+PLAN B: el video grabado el domingo en la misma estacion. 8 minutos, sin pasarse.

@@ -96,6 +96,16 @@ If upload fails, double-tap the power switch down to enter bootloader mode.
   (921600) each AT message arrives as `\r{...}\n`; keypoints are `[[x,y,score 0-100,id] ×17]`.
 - **Vision AI camera flex** — boot log `dw_iic_write err ... Fail:-60` plus `AT+SENSOR` / `INVOKE`
   returning `code 4` means the camera ribbon is not seated; reseat it and replug USB.
+- **Wio says `vision_error=3`** (STATUS) — every invoke times out (~0.7 s per frame, all angles
+  `nan`, screen "Check Vision AI / left Grove"), with or without a person in frame. On 2026-12-19
+  the module itself was fine over its own USB-C at 921600 (`AT+MODEL?`, `AT+SENSOR?` state 1,
+  `AT+INVOKE=1,0,1` code 0, ~105 ms), so the fault was the Grove link: unplugging and reseating
+  the Grove cable at both ends (LEFT port) and replugging the Wio's USB fixed it (3.5 fps, error 0).
+  If `AT+SENSOR?` is not state 1 or INVOKE returns code 4, it is the camera ribbon instead (above).
+  Same evening, after moving the box: takes came out all `nan`, and after a replug the Wio hung on
+  "Starting Gym Coach IA..." with no serial output (it waits in `vision.begin()`). Over its own USB
+  the module said `AT+SENSOR?` state 0 and INVOKE code 4 with the model still loaded: the ribbon had
+  slipped. Reseating it (power off, open the latch, push in, close) fixed it. Tape the ribbon down.
 - **TJpg_Decoder** — `#define TJPGD_LOAD_SD_LIBRARY` in its `src/User_Config.h` is commented out
   here (the Wio core has no `SD.h`). A library update will undo that.
 - **Wi-Fi is 2.4 GHz only.** With an iPhone hotspot, enable *Maximize Compatibility* or the board
