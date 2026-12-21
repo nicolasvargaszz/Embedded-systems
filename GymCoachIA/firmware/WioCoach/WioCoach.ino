@@ -48,6 +48,10 @@ char command[64] = {};
 size_t commandSize = 0;
 bool commandOverflow = false;
 const char* notice = "Choose settings; press stick";
+#if COACH_USE_WIFI
+// Last rep for the phone app (WebApp.h): seq changes on every counted or rejected rep.
+struct WebRep { uint16_t seq = 0; bool valid = false; uint8_t faults = 0; uint32_t ms = 0; } webRep;
+#endif
 
 const char* title(Exercise e) {
   if (e == Exercise::Curl) return "Preacher curl";
@@ -235,6 +239,9 @@ void readPose() {
                                          vision.value.validFor(exercise), now);
     if (event.completed || event.rejected) {
       lastRepMs = now;
+#if COACH_USE_WIFI
+      ++webRep.seq; webRep.valid = event.valid; webRep.faults = event.faults; webRep.ms = event.durationMs;
+#endif
       feedbackFaults = event.faults; flashUntil = now + 1800; notice = correction(event.faults);
       outputs.beep(event.valid ? 1 : 2); outputs.reps(counter.good, goal);
       if (Serial) {
