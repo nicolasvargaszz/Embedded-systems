@@ -35,7 +35,8 @@ public:
     available = true;
     auto& people = ai_.keypoints();
     int chosen = -1; float largest = -1;
-    const bool keepIdentity = tracked_ && frameMs - lastMatch_ < 1000;
+    // Same limit as the rep counter: a squat's bottom can hide the person for ~1.2 s.
+    const bool keepIdentity = tracked_ && frameMs - lastMatch_ < coach::TRACKING_GAP_MS;
     for (size_t i = 0; i < people.size(); ++i) {
       const auto& k = people[i];
       if (k.points.size() != 17 || k.box.score < settings::MIN_SCORE) continue;

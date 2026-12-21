@@ -61,14 +61,18 @@ static bool parseRaw(const char* line, unsigned long long& t, Angles& a) {
 
 #if REPLAY_EI
 // The Wio in AUTO (EI) with a set started from the panel: AutoWait until the classifier is sure of an
-// exercise, then count it, switching when it confidently sees another one for 1.5 s. Mirrors
+// exercise, then count it, switching when it confidently sees another one for 1.5 s (never within
+// 4 s of a counted rep). Mirrors
 // readPose(), startSet() and followClassifier() in WioCoach.ino; keep them in step.
+#ifndef LOCK_MS
+#define LOCK_MS 4000u
+#endif
 static int runModel() {
   static const char* const names[] = {"curl", "sentadilla", "extension", "descanso"};
   EIAdapter classifier; RepCounter counter;
   bool running = false, havePerson = false;
   Exercise exercise = Exercise::Curl, pending = Exercise::Rest;
-  uint32_t since = 0, lastPerson = 0, seen = 0, identifiedAt = 0;
+  uint32_t since = 0, lastPerson = 0, seen = 0, identifiedAt = 0, lastRep = 0;
   unsigned switches = 0;
   unsigned long long first = 0; bool haveFirst = false;
   char line[256];
@@ -79,7 +83,7 @@ static int runModel() {
     if (!haveFirst) { first = t; haveFirst = true; }
     const uint32_t now = uint32_t(t - first);
     if (a.side >= 0) {  // Vision::read() drops the lock after a second without the person
-      if (havePerson && now - lastPerson > 1000) { counter.loseTracking(); classifier.reset(); }
+      if (havePerson && now - lastPerson > TRACKING_GAP_MS) { counter.loseTracking(); classifier.reset(); }
       havePerson = true; lastPerson = now;
     }
     classifier.push(now, a);
@@ -96,16 +100,19 @@ static int runModel() {
       }
       continue;
     }
+    const bool counting = lastRep && now - lastRep < LOCK_MS;  // reps still coming: the classifier is the one wrong
     const bool other = classifier.ready && classifier.detected != Exercise::Rest && classifier.detected != exercise;
-    if (!other) since = 0;
+    if (counting) since = 0;
+    else if (!classifier.ready) {}  // unsure window: neutral, as followClassifier() does
+    else if (!other) since = 0;
     else if (!since || pending != classifier.detected) { pending = classifier.detected; since = now; }
     else if (now - since >= 1500) {
       since = 0; ++switches;
       std::printf("AUTO t_ms=%u event=switch from=%s to=%s\n", now, names[int(exercise)], names[int(pending)]);
-      exercise = pending; counter.configure(exercise, profile(exercise));
+      exercise = pending; counter.configure(exercise, profile(exercise)); lastRep = 0;
     }
     const RepEvent ev = counter.update(a.primary(exercise), a.torso, a.side >= 0 && a.validFor(exercise), now);
-    if (ev.completed || ev.rejected) printRep(now, ev);
+    if (ev.completed || ev.rejected) { printRep(now, ev); lastRep = now; }
   }
   std::printf("SUMMARY identified=%d identified_ms=%u exercise=%s switches=%u attempts=%u good=%u bad=%u\n",
               running ? 1 : 0, identifiedAt, running ? names[int(exercise)] : "none", switches,

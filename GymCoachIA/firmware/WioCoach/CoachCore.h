@@ -121,7 +121,9 @@ struct RepEvent {
 enum class Phase : uint8_t { SeekRest, Ready, Outbound, Returning };
 // Over Grove I2C frames arrive every 300-650 ms, so "tracking lost" must allow more than one
 // frame gap (300 ms reset the counter on every frame and no rep was ever counted).
-constexpr uint32_t TRACKING_GAP_MS = 1000;
+// 1300 ms, not 1000: at the bottom of a squat the camera often loses the person for ~1.2 s
+// (3 frames), and a 1000 ms limit threw those reps away (p1, 2026-12-19).
+constexpr uint32_t TRACKING_GAP_MS = 1300;
 constexpr float REST_TOLERANCE_DEG = 10;  // still enough to start; low fps makes angles jumpier
 
 // A complete excursion and return is required. Tracking loss discards only the
