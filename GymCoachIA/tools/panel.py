@@ -24,7 +24,27 @@ from serial.tools import list_ports
 
 RAIZ = Path(__file__).resolve().parents[1]
 HTML = Path(__file__).with_name("panel.html")
-ANIMO = ["Nice one!", "Keep it up!", "Great form!", "You got this!", "Strong!"]
+ANIMO = ["Nice one!", "Keep it up!", "Great form!", "You got this!", "Strong!", "Looking good!", "Push it!"]
+
+
+def consejo(faults: int, ejercicio: str) -> str:
+    """What to fix after a rep with errors, in the same words as the phone app."""
+    if faults & 8: return "Chest up"
+    if faults & 1: return {"sentadilla": "Go lower", "curl": "Bend more"}.get(ejercicio, "Extend fully")
+    if faults & 2: return "Straighten your arm" if ejercicio == "curl" else "Back to the start"
+    if faults & 4: return "Slower"
+    return "Check your form"
+
+
+CALLA_S = 8  # a correction is not repeated within this many seconds
+
+
+def frase_rep(n: int, meta: int) -> str:
+    """The coach speaks only at the milestones of a set; the other reps stay silent."""
+    if meta and n == meta: return "Set complete. Great job!"
+    if meta and n == meta - 1: return "Last one!"
+    if meta >= 6 and n == (meta + 1) // 2: return f"Halfway. {ANIMO[meta % len(ANIMO)]}"
+    return ""
 CAMARA_MAX_S = 60  # the camera view slows the Wio to ~1.5 fps, so it turns itself off
 ENGLISH = {"curl": "Bicep curl", "sentadilla": "Squat", "extension": "Leg extension", "descanso": "Rest"}
 
@@ -67,6 +87,7 @@ class Lector:
     """Owns the serial port: parses the Wio's lines into events and keeps the session CSV."""
     def __init__(self, bus: Bus, port: str | None, voz: bool, iguales: int, minimo: float):
         self.bus, self.port, self.voz, self.iguales, self.minimo = bus, port, voz, iguales, minimo
+        self.ultimo_consejo = 0.0
         self.candidato, self.racha = None, 0
         self.csv: Path | None = None
         self.serial: serial.Serial | None = None
@@ -84,13 +105,20 @@ class Lector:
         except OSError: pass
 
     def cantar_rep(self, rep: dict) -> None:
-        if not rep["valid"]: self.decir("Watch your form"); return
+        if not rep["valid"]:
+            if time.time() - self.ultimo_consejo > CALLA_S:
+                self.ultimo_consejo = time.time(); self.decir(consejo(rep["faults"], rep["exercise"]))
+            return
         self.buenas += 1
-        n, meta = self.buenas, self.bus.mode.get("goal", 0)
-        if meta and n == meta: self.decir(f"{n}! Set complete, great job!")
-        elif meta and n == meta - 1: self.decir(f"{n}. Last one!")
-        elif n % 5 == 0: self.decir(f"{n}. {ANIMO[n // 5 % len(ANIMO)]}")
-        else: self.decir(str(n))
+        frase = frase_rep(self.buenas, self.bus.mode.get("goal", 0))
+        if frase: self.decir(frase)
+
+    def guiar(self, antes: str | None, ahora: str, datos: dict) -> None:
+        """Spoken guidance when a set starts, pauses, resumes or ends."""
+        if ahora == "running" and antes not in ("paused", "running"):
+            self.buenas = 0; self.ultimo_consejo = 0.0; self.decir("Let's go!")
+        elif ahora == "done" and antes in ("running", "paused"):
+            self.decir(f"Set done. {int(datos.get('good', 0))} good reps.")
 
     def enviar(self, comando: bytes) -> bool:
         """Command for the Wio from the page (START/END); False if it is not connected."""
@@ -157,8 +185,8 @@ class Lector:
         elif linea.startswith("# mode "):
             partes = linea[7:].split()
             datos = dict(par.split("=") for par in partes[1:] if "=" in par)
-            if partes and partes[0] == "running" and self.bus.mode.get("state") != "running":
-                self.buenas = 0; self.decir("Let's go!")
+            antes, ahora = self.bus.mode.get("state"), partes[0] if partes else ""
+            if ahora != antes: self.guiar(antes, ahora, datos)
             self.bus.mode = {"state": partes[0] if partes else "", "exercise": datos.get("exercise", ""),
                              "good": int(datos.get("good", 0)), "goal": int(datos.get("goal", 0))}
             self.bus.emit("mode", **self.bus.mode)
@@ -187,7 +215,6 @@ class Lector:
             self.bus.exercise = etiqueta
             self.bus.emit("exercise", label=etiqueta)
             if self.bus.mode.get("state") != "running": self.buenas = 0  # mid-set the Wio keeps its exercise
-            self.decir(ENGLISH.get(etiqueta, etiqueta))
 
     def guardar(self, rep: dict) -> None:
         if not self.csv:
