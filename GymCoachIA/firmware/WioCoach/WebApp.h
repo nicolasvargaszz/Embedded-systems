@@ -87,17 +87,20 @@ h3{margin:0 0 10px;font-size:13px;color:var(--mut);font-weight:600;letter-spacin
 <div class="card hide" id="running"><div class="btns" style="margin-top:0"><button id="pause">Pause</button><button id="end">End set</button></div></div>
 <div class="card hide" id="sum"><h3>Set summary</h3><div class="stats">
  <div><b id="sg">0</b><span>good reps</span></div><div><b id="sb">0</b><span>with errors</span></div><div><b id="st">0:00</b><span>time</span></div></div></div>
-<div class="card"><h3>History</h3><div id="hist"></div><button id="voice">Voice: off</button></div>
+<div class="card"><h3>History</h3><div id="hist"></div></div>
 <div id="off"><div><b>Not connected</b><br>Join the Wi-Fi <b>GymCoach-IA</b><br>(password on the Wio screen)<br>and keep this page open.</div></div>
 <script>
 const $=id=>document.getElementById(id);
 const NAMES={auto:'Auto',curl:'Bicep curl',sentadilla:'Squat',extension:'Leg extension',descanso:'Rest'};
 const CHIPS=[['auto','Auto'],['curl','Curl'],['sentadilla','Squat'],['extension','Leg ext.']];
-let pick=localStorage.pick||'auto',goal=+(localStorage.goal||10),voice=localStorage.voice=='1';
+let pick=localStorage.pick||'auto',goal=+(localStorage.goal||10),voice=false;
 let last=null,reps=[],fails=0,hist=JSON.parse(localStorage.hist||'[]');
 function tip(f,ex){if(!f)return'Good rep';if(f&8)return'Chest up';
  if(f&1)return ex=='sentadilla'?'Go lower':ex=='curl'?'Bend more':'Extend fully';
  if(f&2)return ex=='curl'?'Straighten your arm':'Back to the start';if(f&4)return'Slower';return'Check your form'}
+const CHEER=['Nice one!','Keep it up!','Great form!','You got this!','Strong!','Looking good!','Push it!'];
+let hush=0;
+function line(n,g){if(n==g)return'Set complete. Great job!';if(n==g-1)return'Last one!';if(g>=6&&n==Math.ceil(g/2))return'Halfway. '+CHEER[g%CHEER.length];return''}
 function say(t){if(!voice||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=1.05;speechSynthesis.speak(u)}
 function buzz(p){if(navigator.vibrate)navigator.vibrate(p)}
 function mmss(s){return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
@@ -105,9 +108,7 @@ function drawChips(){$('chips').innerHTML=CHIPS.map(([k,l])=>`<div class="chip${
  document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{pick=localStorage.pick=c.dataset.k;drawChips()})}
 function drawGoal(){$('goalv').textContent=goal;localStorage.goal=goal}
 function drawHist(){$('hist').innerHTML=hist.length?hist.slice(0,5).map(h=>`<div>${NAMES[h.ex]||h.ex}<span>${h.g}/${h.goal} good, ${h.b} err, ${mmss(h.t)}</span></div>`).join(''):'<div><span>No sets yet</span></div>'}
-function drawVoice(){$('voice').textContent='Voice: '+(voice?'on':'off')}
 $('minus').onclick=()=>{goal=Math.max(1,goal-1);drawGoal()};$('plus').onclick=()=>{goal=Math.min(99,goal+1);drawGoal()};
-$('voice').onclick=()=>{voice=!voice;localStorage.voice=voice?'1':'0';drawVoice();say(voice?'Voice on':'')};
 const post=u=>fetch(u,{method:'POST'}).catch(()=>{});
 $('start').onclick=()=>{say(' ');post('/start?ex='+pick+'&goal='+goal)};$('end').onclick=()=>post('/end');$('pause').onclick=()=>post('/pause');
 function view(s){const counting=s.mode=='running'||s.mode=='paused';
@@ -122,11 +123,11 @@ function view(s){const counting=s.mode=='running'||s.mode=='paused';
  $('log').innerHTML=reps.map(r=>`<i class="${r.v?'':'b'}"></i>`).join('');
  $('sg').textContent=s.good;$('sb').textContent=s.bad;$('st').textContent=mmss(s.sec)}
 function events(s){const p=last;last=s;if(!p)return;
- if(s.mode=='running'&&p.mode!='running'&&p.mode!='paused'){reps=[];$('tip').textContent='Hold the starting position';$('tip').className='';say(NAMES[s.exercise])}
+ if(s.mode=='running'&&p.mode!='running'&&p.mode!='paused'){reps=[];$('tip').textContent='Hold the starting position';$('tip').className='';hush=0;say("Let's go!")}
  if(s.seq!=p.seq&&s.mode=='running'){reps.push({v:s.rv,f:s.rf});const t=tip(s.rf,s.exercise);$('tip').textContent=t;$('tip').className=s.rv?'ok':'err';
-  if(s.rv){buzz(60);say(String(s.good))}else{buzz([80,60,80]);say(t)}}
+  if(s.rv){buzz(60);const l=line(s.good,s.goal);if(l)say(l)}else{buzz([80,60,80]);if(Date.now()-hush>8000){hush=Date.now();say(t)}}}
  if(s.good+s.bad<reps.length)reps=reps.slice(0,s.good+s.bad);
- if(s.mode=='done'&&p.mode!='done'){$('tip').textContent=s.good>=s.goal?'Set complete':'Set saved';$('tip').className='ok';say('Set finished. '+s.good+' good reps');buzz([100,80,100]);
+ if(s.mode=='done'&&p.mode!='done'){$('tip').textContent=s.good>=s.goal?'Set complete':'Set saved';$('tip').className='ok';say('Set done. '+s.good+' good reps.');buzz([100,80,100]);
   hist.unshift({ex:s.exercise,g:s.good,b:s.bad,goal:s.goal,t:s.sec});hist=hist.slice(0,20);localStorage.hist=JSON.stringify(hist);drawHist()}
  if(s.mode=='running'&&s.notice!=p.notice&&/Switched|Reacquired/.test(s.notice)){$('tip').textContent=s.notice;$('tip').className=''}}
 async function poll(){try{const c=new AbortController();const t=setTimeout(()=>c.abort(),2500);
@@ -134,7 +135,7 @@ async function poll(){try{const c=new AbortController();const t=setTimeout(()=>c
  $('off').classList.remove('show');$('dot').className='on';$('fps').textContent=s.fps.toFixed(1)+' fps';events(s);view(s)}
  catch(e){if(++fails>=5){$('off').classList.add('show');$('dot').className='';$('fps').textContent='offline'}}
  setTimeout(poll,400)}
-drawChips();drawGoal();drawHist();drawVoice();poll();
+drawChips();drawGoal();drawHist();poll();
 </script></body></html>)HTML";
 
 const char* textOr(const char* s) { return s && *s ? s : ""; }
