@@ -15,7 +15,21 @@
 #endif
 
 namespace webapp {
-WebServer server(80);
+// The stock server keeps a finished connection up to 2 s waiting for the phone to close it, and an empty
+// browser pre-connection up to 5 s, serving nobody else meanwhile: the page then got one update every
+// ~2.5 s and showed "Not connected". Close a finished connection at once and drop an idle one after 1 s.
+class FastServer : public WebServer {
+ public:
+  using WebServer::WebServer;
+  void handleClient() override {
+    WebServer::handleClient();
+    const bool idle = _currentStatus == HC_WAIT_READ && millis() - _statusChange > 1000 && !_currentClient.available();
+    if (_currentStatus == HC_WAIT_CLOSE || idle) {
+      _currentClient.stop(); _currentClient = WiFiClient(); _currentStatus = HC_NONE;
+    }
+  }
+};
+FastServer server(80);
 bool up = false;
 char address[24] = "";
 
@@ -118,7 +132,7 @@ function events(s){const p=last;last=s;if(!p)return;
 async function poll(){try{const c=new AbortController();const t=setTimeout(()=>c.abort(),2500);
  const s=await(await fetch('/s',{signal:c.signal,cache:'no-store'})).json();clearTimeout(t);fails=0;
  $('off').classList.remove('show');$('dot').className='on';$('fps').textContent=s.fps.toFixed(1)+' fps';events(s);view(s)}
- catch(e){if(++fails>=3){$('off').classList.add('show');$('dot').className='';$('fps').textContent='offline'}}
+ catch(e){if(++fails>=5){$('off').classList.add('show');$('dot').className='';$('fps').textContent='offline'}}
  setTimeout(poll,400)}
 drawChips();drawGoal();drawHist();drawVoice();poll();
 </script></body></html>)HTML";
