@@ -51,6 +51,8 @@ const char* notice = "Choose settings; press stick";
 #if COACH_USE_WIFI
 // Last rep for the phone app (WebApp.h): seq changes on every counted or rejected rep.
 struct WebRep { uint16_t seq = 0; bool valid = false; uint8_t faults = 0; uint32_t ms = 0; } webRep;
+// The password shows on the LCD only for the first minute, so later photos of the screen never carry it.
+char wifiNotice[64] = "", wifiShort[48] = "";
 #endif
 
 const char* title(Exercise e) {
@@ -332,9 +334,10 @@ void setup() {
 #if COACH_USE_WIFI
   lcd.drawString("Starting Wi-Fi...", 8, 100, 2);
   webapp::begin();
-  static char wifiNotice[64];
-  if (webapp::up) snprintf(wifiNotice, sizeof(wifiNotice), "%s / %s  http://%s", WIFI_SSID, WIFI_PASSWORD, webapp::address);
-  else snprintf(wifiNotice, sizeof(wifiNotice), "Wi-Fi failed");
+  if (webapp::up) {
+    snprintf(wifiNotice, sizeof(wifiNotice), "%s / %s  http://%s", WIFI_SSID, WIFI_PASSWORD, webapp::address);
+    snprintf(wifiShort, sizeof(wifiShort), "%s  http://%s", WIFI_SSID, webapp::address);
+  } else snprintf(wifiNotice, sizeof(wifiNotice), "Wi-Fi failed");
   notice = wifiNotice;
 #endif
   lastLoop = millis(); printVersion();
@@ -353,6 +356,7 @@ void loop() {
   readCommands(); handleKeys(now);
 #if COACH_USE_WIFI
   webapp::tick();
+  if (notice == wifiNotice && *wifiShort && now > 60000) notice = wifiShort;
 #endif
   if (summaryPending && uplink.enqueue(exercise, counter.good, counter.bad, goal, weightKg, setMs, counter.good >= goal)) summaryPending = false;
   if (now - lastVision >= settings::VISION_PERIOD_MS) readPose();
