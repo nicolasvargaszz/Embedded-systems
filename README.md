@@ -5,6 +5,21 @@ Entrenador de gimnasio con TinyML: la **Grove Vision AI V2** corre un modelo de 
 torso, se cuentan repeticiones y un clasificador de **Edge Impulse** reconoce el ejercicio
 (curl, sentadilla, extensión, descanso). Todo el plan está en `Guia_Gym_Coach_IA.pdf`.
 
+## Final demo (December 22, 2026)
+
+- **Final report:** [`proyecto/Gym_Coach_IA_Final_Report.pdf`](proyecto/Gym_Coach_IA_Final_Report.pdf) ([.docx](proyecto/Gym_Coach_IA_Final_Report.docx))
+- **Slides:** [`proyecto/Gym_Coach_IA_Final_Demo.pdf`](proyecto/Gym_Coach_IA_Final_Demo.pdf) ([.pptx](proyecto/Gym_Coach_IA_Final_Demo.pptx), speaker notes inside)
+- **8-minute script:** [`proyecto/guion_final_8min.md`](proyecto/guion_final_8min.md)
+- **Firmware, dashboard and tools:** [`GymCoachIA/`](GymCoachIA/)
+- **Edge Impulse project:** https://studio.edgeimpulse.com/studio/1137615
+
+What the final version does: a box with the camera and the Wio Terminal recognizes the exercise
+(curl, squat, leg extension, rest), counts repetitions and rejects bad ones with the reason. A
+laptop dashboard shows it live with voice coaching, and a phone follows the set over the Wio's
+own Wi-Fi network (http://192.168.1.1), so the box also runs from a power bank with no computer.
+On people the model never saw it chose the right exercise in 10 of 10 takes and counted within
+one or two repetitions per exercise.
+
 ---
 
 ## Grabar datos (sentadillas y curls) — empezá acá
@@ -174,7 +189,7 @@ Si al arrancar aparece `dw_iic_write err ... Fail:-60`, la cinta de la cámara e
 | `Guia_Gym_Coach_IA.pdf` | Guía del proyecto: hardware, conexiones, dataset, plan |
 | `CLAUDE.md` | Notas técnicas y trampas conocidas del hardware (vale leerlas) |
 
-## Estado actual (mid demo, 27/10/2026)
+## Estado en el mid demo (27/10/2026)
 
 Hardware que se usa: Seeed Wio Terminal, Grove Vision AI V2 + cámara OV5647, LED RGB (ánodo
 común), 3 LEDs, buzzer del Wio y la laptop (voz por USB).
